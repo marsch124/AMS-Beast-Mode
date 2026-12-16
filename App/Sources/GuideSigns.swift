@@ -83,8 +83,8 @@ struct GuideSigns: View {
                     Label("Hard", systemImage: "lock.fill").font(.caption.weight(.heavy)).foregroundStyle(Paint.of(4).ink)
                         .padding(.horizontal, 6).padding(.vertical, 3).background(Paint.of(4).fill, in: RoundedRectangle(cornerRadius: 6))
                 }
-                GuideSign(meaning: "Plum tick circle: a PARAGON action chosen for the new list. An empty circle is not chosen.") {
-                    Image(systemName: "checkmark.circle.fill").font(.system(size: 24, weight: .bold)).foregroundStyle(Paint.of(6).fill)
+                GuideSign(meaning: "Blue tick circle: a PARAGON action chosen for the new list. An empty circle is not chosen.") {
+                    Image(systemName: "checkmark.circle.fill").font(.system(size: 24, weight: .bold)).foregroundStyle(Paint.of(5).fill)
                 }
             }
         }

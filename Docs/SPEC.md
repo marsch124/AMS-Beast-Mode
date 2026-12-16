@@ -238,7 +238,7 @@ No widget other than the Lock Screen clock. Import only of a `.beastlist` list f
 ## 16. One colour, one meaning
 
 - Red (`Look.over`) means only "over its time": the running clock, the block of the task that is on, and a real time above the planned time in the summary and the log. A missing name or task in the editor is written in maroon.
-- Plum (`Look.skipped`, B 6B3A6E by day, A974AD by night) means "skipped" in the Beast Mode itself (blocks, results). Since 0.7 the tick circle of the PARAGON picker (a page of its own, `Paint.of(6)`) is plum too: there it means "chosen for the new list". Listed in Signs.
+- Plum (`Look.skipped`, B 6B3A6E by day, A974AD by night) means "skipped" in the Beast Mode itself (blocks, results) and nothing else. The tick circle of the PARAGON picker (0.7) is Storm blue (`Paint.of(5)`): "chosen for the new list".
 - A tap on the reminder at start time ("Tap to start.") starts that list at once; if another Beast Mode is running, that one is shown. A tap on "in 10 minutes" opens the list.
 - A task takes at most 120 minutes (the longest choice in the editor; `Limits.maxMinutes`).
 
@@ -306,7 +306,7 @@ Before: 0.6.4 (11). Now 0.7 (12). Both devices must be updated together: `AppDat
   - Minutes: "3 minutes", "5 min", "3min", "10m", number words up to ninety-nine ("five", "twenty five", "twenty-five"), "a/an" = 1, "1.5 hours", "2h", "half an hour" (30), "a quarter of an hour" (15), "an hour and a half" (90). Result 1 to 120. A minutes phrase after a break ("Make the bed. 3 minutes.") belongs to the task before. None = 5.
 - From a photo (`PaperPhoto`, `ListWords.fromLines`): iPhone TAKE PHOTO (camera) and CHOOSE PHOTO; Mac CHOOSE PICTURE. The words are read on the device (Vision), line by line. The picture is not kept. One line = one task; list marks at the start (1. 2) - bullets, tick boxes) are dropped; lines with fewer than 2 letters are dropped. Minutes at the end ("Make bed 5", "Make bed - 5 min", "(10m)", "1.5 h") or at the start with a unit ("5 min make bed"); a bare number counts only when 1 to 120; none = 5. The first line is the name when it ends with ":" or is the only line in capitals. "No words found in the picture. Try a sharper photo." when nothing was read.
 - Ready-made (`Starters`, invented): Morning attack (5 tasks), Kitchen reset (6), Desk clear-out (4), Deep work warm-up (5), Before a trip (7), Evening shutdown (5). Each opens as a draft.
-- From PARAGON (`ParagonPicker`, `ParagonToday`): reads PARAGON's small file `widget-snapshot.json` in PARAGON's shared box (the same group as the PARAGON note), read-only, at most 200,000 bytes; only `items[].title` is needed (`noteTitle` and `dueText` are shown small when there). At most 8 actions shown, each tidied to 60 letters. The first 7 are ticked at the start; a tick circle in plum; more than 7 cannot be ticked ("A list holds 7 tasks."). "USE n TASKS" makes the list "PARAGON today", 5 minutes each. "TICK AT LEAST ONE" when none. Messages: nothing there yet ("Open PARAGON once, then come back."), file unreadable, no actions today. PARAGON is never changed.
+- From PARAGON (`ParagonPicker`, `ParagonToday`): reads PARAGON's small file `widget-snapshot.json` in PARAGON's shared box (the same group as the PARAGON note), read-only, at most 200,000 bytes; only `items[].title` is needed (`noteTitle` and `dueText` are shown small when there). At most 8 actions shown, each tidied to 60 letters. The first 7 are ticked at the start; a tick circle in Storm blue; more than 7 cannot be ticked ("A list holds 7 tasks."). "USE n TASKS" makes the list "PARAGON today", 5 minutes each. "TICK AT LEAST ONE" when none. Messages: nothing there yet ("Open PARAGON once, then come back."), file unreadable, no actions today. PARAGON is never changed.
 
 ### 0.7.3 The list page: While it runs (`ListEditor`)
 - A card "While it runs": Background sound (menu None, Rain, Drums, Ticking clock, Heartbeat), Music (a menu of the owner's playlists, or None), Hard mode (switch, maroon; "No Pause and no Skip while it runs. End still works.").
@@ -365,7 +365,7 @@ Before: 0.6.4 (11). Now 0.7 (12). Both devices must be updated together: `AppDat
 - How it works pictures: `guide-lists`, `guide-chooser`, `guide-list`, `guide-list-2`, `guide-while`, `guide-run`, `guide-voice`, `guide-summary`, `guide-proof`, `guide-send`, `guide-shouts` (day and night each). The beast part shows the live `BeastMoodsRow`; keys, Siri have no picture. A part without its picture shows its lines alone.
 
 ### 0.7.12 Signs added (see also "Signs in this app")
-- Lock + "Hard" / "HARD MODE": hard mode. Plum tick circle: a PARAGON action chosen for the new list. Camera + "Photo": this Beast Mode has a proof photo. Microphone line on the run screen: listening for "Beast, ...".
+- Lock + "Hard" / "HARD MODE": hard mode. Blue tick circle: a PARAGON action chosen for the new list. Camera + "Photo": this Beast Mode has a proof photo. Microphone line on the run screen: listening for "Beast, ...".
 
 ### 0.7.13 Left open on purpose (not tried on a real device)
 - Sound on a real iPhone: the loops' loudness, the ducking and the return of other apps' music, a phone call in the middle.

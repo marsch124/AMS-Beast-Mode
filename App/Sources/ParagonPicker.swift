@@ -7,7 +7,7 @@ struct ParagonPicker: View {
     enum Loaded: Equatable { case waiting, none, unreadable, actions([ParagonToday.Action]) }
     @State private var loaded: Loaded = .waiting
     @State private var ticked: Set<Int> = []
-    private let paint = Paint.of(6)
+    private let paint = Paint.of(5)   // Storm blue: plum means "skipped" elsewhere (one sign, one meaning)
 
     var body: some View {
         Group {
