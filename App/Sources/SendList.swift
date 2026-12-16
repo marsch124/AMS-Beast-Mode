@@ -82,10 +82,10 @@ struct SendListView: View {
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     if let fileURL {
-                        ShareLink(item: fileURL) { Label("SEND FOR BEAST MODE", systemImage: "flame.fill") }
+                        ShareLink(item: fileURL) { Label("SEND FOR BEAST MODE", systemImage: "paperplane.fill") }
                             .buttonStyle(SlabButton(Paint.of(2), size: 22, height: 50)).accessibilityIdentifier("sendFile")
                     } else {
-                        Label("SEND FOR BEAST MODE", systemImage: "flame.fill").font(Look.heavy(22)).foregroundStyle(Paint.of(2).ink)
+                        Label("SEND FOR BEAST MODE", systemImage: "paperplane.fill").font(Look.heavy(22)).foregroundStyle(Paint.of(2).ink)
                             .frame(maxWidth: .infinity, minHeight: 50).background(Paint.of(2).fill.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
                             .accessibilityIdentifier("sendFileWaiting")
                     }

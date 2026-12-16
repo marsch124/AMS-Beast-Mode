@@ -48,6 +48,8 @@ struct ListsPage: View {
         }
         .sheet(isPresented: $choosing) {
             NewListChooser { draft in
+                // A draft that arrives after the chooser was cancelled or swiped away is dropped.
+                guard choosing else { return }
                 // The chooser closes first; the list page opens right after (two sheets cannot swap in one step).
                 choosing = false
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { newList(from: draft) }

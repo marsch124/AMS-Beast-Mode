@@ -21,6 +21,8 @@ final class BackgroundSound: RunListener {
     private var held = false
     private var ducked = false
     private var preview: AVAudioPlayer?
+    /// The run whose loop was stopped after 10 minutes paused: Resume starts it again.
+    private var longPaused: UUID?
     private var previewEnd: Task<Void, Never>?
 
     /// A run's loop is meant to be sounding now.
@@ -35,22 +37,32 @@ final class BackgroundSound: RunListener {
     func runStarted(_ run: ActiveRun) { start(run) }
 
     func runChanged(_ run: ActiveRun) {
+        if player == nil, run.id == longPaused, !run.isPaused { start(run); return }   // resumed after a long pause
         guard player != nil, run.id == runID else { return }
         shouldPlay = !run.isPaused
         refresh()
     }
 
-    func runEnded(_ record: RunRecord, completed: Bool) { stopLoop() }
+    func runEnded(_ record: RunRecord, completed: Bool) { stopLoop(); longPaused = nil }
+
+    /// Paused more than 10 minutes (the voice commands' 30-second check): the loop stops altogether; Resume starts it again.
+    func longPause(_ run: ActiveRun) {
+        guard player != nil, run.id == runID, run.isPaused else { return }
+        stopLoop()
+        longPaused = run.id
+    }
 
     /// The run screen is (back) on: a run restored after the app was closed, or one that came back after a call,
     /// starts its loop again. Does nothing when it is already playing.
     func resume(_ run: ActiveRun) {
         guard !Prefs.quiet, !SoundDesk.shared.interrupted else { return }
+        if player == nil, run.id == longPaused, run.isPaused { return }   // stays off until Resume
         if player == nil || run.id != runID { start(run) } else { shouldPlay = !run.isPaused; refresh() }
     }
 
     private func start(_ run: ActiveRun) {
         stopLoop()
+        longPaused = nil
         guard !Prefs.quiet else { return }
         let s = BackSound.of(run.sound)
         guard s != .none else { return }

@@ -95,10 +95,17 @@ struct RunView: View {
         if run.isPaused || showNote || askStop || phase != .active { nod.stop() } else { nod.start { runs.done() } }
         // 0.7: a run restored after the app was closed gets its background sound and call-outs back.
         BackgroundSound.shared.resume(run)
+        Music.shared.resume(run)
         CallOuts.shared.resume(run)
         // 0.7: voice commands also while paused (for "Beast, continue"); with the screen dark only while the
         // background sound keeps the app awake. Never with the note or the End question open.
-        voice.screen(allows: !showNote && !askStop && (phase == .active || BackgroundSound.shared.isLoopOn))
+        // On the Mac only with the app in front (0.7 review).
+        #if os(macOS)
+        let awake = phase == .active
+        #else
+        let awake = phase == .active || BackgroundSound.shared.isLoopOn
+        #endif
+        voice.screen(allows: !showNote && !askStop && awake)
     }
 
     /// The clock: the time in the biggest letters, and under it a row of teeth that go dark one by one.
@@ -145,6 +152,10 @@ struct RunView: View {
                       systemImage: "mic.fill").accessibilityIdentifier("runVoiceLine")
             case .notAllowed:
                 Label("Voice commands need the microphone allowed for Beast Mode", systemImage: "mic.slash.fill").accessibilityIdentifier("runVoiceLine")
+            case .stopped:
+                Label("Voice commands stopped — tap Resume or Done to listen again", systemImage: "mic.slash.fill").accessibilityIdentifier("runVoiceLine")
+            case .notOnDevice:
+                Label("Voice commands don't work on this device", systemImage: "mic.slash.fill").accessibilityIdentifier("runVoiceLine")
             default: EmptyView()
             }
         }

@@ -35,6 +35,7 @@ final class RunCenter: ObservableObject {
         if let r = run, !r.isFinished { store.say("\(r.listName) is still running."); showing = true; return }
         run = ActiveRun(list: list, now: Date())
         showing = true
+        SoundDesk.shared.wake()   // 0.7 review: a call's lost "it is over" must not keep the new run silent
         changed()
         Shout.shared.taskStarted(run?.current?.name ?? "")
         if let r = run { RunListeners.all.forEach { $0.runStarted(r) } }

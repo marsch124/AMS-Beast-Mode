@@ -40,17 +40,38 @@ struct TalkInView: View {
                     .beastCard().accessibilityIdentifier("talkProblem")
             }
 
-            Button { if ear.listening { done() } else { Task { await ear.start() } } } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: ear.listening ? "checkmark.circle.fill" : "mic.fill").font(.system(size: 24, weight: .black))
-                    Text(ear.listening ? "DONE TALKING" : "START TALKING")
-                    KeyHint(key: "↩")
-                }
+            if ear.sendsToApple && !ear.listening {
+                Text("On this device your words go to Apple to be understood.")
+                    .font(.footnote).foregroundStyle(Look.soft).accessibilityIdentifier("talkServerNote")
             }
-            .buttonStyle(SlabButton(paint, size: 26, height: 60))
-            .keyboardShortcut(.defaultAction)
-            .disabled(ear.starting)
-            .accessibilityIdentifier(ear.listening ? "talkDone" : "talkStart")
+
+            // Stopped with words heard (by itself, or after three minutes): use them, or talk on.
+            let canUse = !ear.listening && !ear.heard.isEmpty
+            HStack(spacing: 6) {
+                if canUse {
+                    Button { done() } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "checkmark.circle.fill").font(.system(size: 24, weight: .black))
+                            Text("USE THIS LIST").lineLimit(1).minimumScaleFactor(0.6)
+                            KeyHint(key: "↩")
+                        }
+                    }
+                    .buttonStyle(SlabButton(Paint.of(3), size: 22, height: 60))
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("talkUse")
+                }
+                Button { if ear.listening { done() } else { Task { await ear.start() } } } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: ear.listening ? "checkmark.circle.fill" : "mic.fill").font(.system(size: 24, weight: .black))
+                        Text(ear.listening ? "DONE TALKING" : "START TALKING").lineLimit(1).minimumScaleFactor(0.6)
+                        if !canUse { KeyHint(key: "↩") }
+                    }
+                }
+                .buttonStyle(SlabButton(paint, size: canUse ? 22 : 26, height: 60))
+                .keyboardShortcut(canUse ? nil : .defaultAction)
+                .disabled(ear.starting)
+                .accessibilityIdentifier(ear.listening ? "talkDone" : "talkStart")
+            }
 
             if ear.listening || !ear.heard.isEmpty {
                 Button { ear.startAgain() } label: {
@@ -161,6 +182,9 @@ final class TalkListener: ObservableObject {
     private var wanted = false
     private var interruption: NSObjectProtocol?
 
+    /// This device cannot work out words on its own: they go to Apple's servers (still allowed, but said on the page).
+    var sendsToApple: Bool { !Prefs.quiet && !(recognizer?.supportsOnDeviceRecognition ?? true) }
+
     /// Picture and test runs: invented words, shown as if they were being heard.
     func pretend(_ words: String) {
         pretending = true
@@ -237,7 +261,8 @@ final class TalkListener: ObservableObject {
             return
         }
 
-        committed = ""; partial = ""; heard = ""; quickFailures = 0
+        // What was heard before stays (listening may have stopped by itself); only "Start again" clears it.
+        committed = heard; partial = ""; quickFailures = 0
         listening = true
         newRequest()
         limit = Task { [weak self] in
@@ -300,7 +325,7 @@ final class TalkListener: ObservableObject {
             quickFailures += 1
             if quickFailures >= 3 {
                 stop()
-                problem = "Listening stopped by itself. Press Start talking to go on."
+                problem = "Listening stopped by itself. Press Use this list, or Start talking to go on."
                 return
             }
         } else {

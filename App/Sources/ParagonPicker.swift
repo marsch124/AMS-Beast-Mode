@@ -12,7 +12,8 @@ struct ParagonPicker: View {
     var body: some View {
         Group {
             switch loaded {
-            case .waiting: EmptyView()
+            // Not EmptyView: an .onAppear on an empty Group never runs (known SwiftUI trap), and the page stayed blank.
+            case .waiting: ProgressView().frame(maxWidth: .infinity, minHeight: 60)
             case .none: message("PARAGON has left nothing here yet. Open PARAGON once, then come back.")
             case .unreadable: message("PARAGON's list could not be read.")
             case .actions(let a) where a.isEmpty: message("PARAGON has no actions for today.")

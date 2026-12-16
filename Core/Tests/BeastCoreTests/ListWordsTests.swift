@@ -59,4 +59,15 @@ final class ListWordsTests: XCTestCase {
         XCTAssertEqual(ListWords.fromLines(["MAKE BED", "STRETCH"]).name, "")
         XCTAssertEqual(ListWords.fromLines(["MORNING"]).items.map(\.name), ["MORNING"])
     }
+
+    func testStrangeNumbersNeverCrashAndStayInRange() {
+        let huge = String(repeating: "9", count: 25) + "m"
+        let drafts = [
+            ListWords.fromSpeech("Sweep infinity minutes"), ListWords.fromLines(["Sweep infinity minutes"]),
+            ListWords.fromSpeech("Sweep " + huge), ListWords.fromLines(["Sweep " + huge]),
+            ListWords.fromSpeech("Nap nan h"), ListWords.fromLines(["Nap nan h"]),
+        ]
+        for d in drafts { for item in d.items { XCTAssertTrue((1...120).contains(item.minutes), "\(item)") } }
+        XCTAssertEqual(ListWords.fromLines(["Sweep " + huge]).items.first?.minutes, 120)
+    }
 }

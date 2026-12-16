@@ -31,6 +31,15 @@ struct ProofPicture: @unchecked Sendable {
         return out as Data
     }
 
+    /// iCloud is fetching the file right now (its stand-in exists and a download is under way).
+    nonisolated static func isDownloading(_ url: URL) -> Bool {
+        let keys: Set<URLResourceKey> = [.ubiquitousItemIsDownloadingKey, .ubiquitousItemDownloadingStatusKey]
+        guard let v = try? url.resourceValues(forKeys: keys) else { return false }
+        if v.ubiquitousItemIsDownloading == true { return true }
+        // Known to iCloud and fetched (but an older version): it is coming.
+        return v.ubiquitousItemDownloadingStatus == .downloaded
+    }
+
     /// What a look at the file finds.
     enum Found: Sendable { case picture(ProofPicture), waiting, missing, unreadable }
 
@@ -56,6 +65,8 @@ struct ProofPicture: @unchecked Sendable {
 enum ProofPhotoTidy {
     private static var done = false
     static func runOnceWhenLoaded() async {
+        // 0.7 review: photos kept while iCloud was off join the iCloud Photos folder.
+        if !done { AppHandles.store?.movePhotosIntoCloud() }
         for _ in 0..<150 where !done {
             if let store = AppHandles.store, store.tidyPhotos() { done = true; return }
             try? await Task.sleep(nanoseconds: 2_000_000_000)
@@ -121,13 +132,20 @@ struct ProofPhotoBlock: View {
     }
 
     /// Looks for the file; while iCloud is still bringing it, looks again every 3 seconds (only while this is open).
+    /// In iCloud a file that has not started arriving after about 60 seconds counts as not on this device.
     private func look() async {
         guard !invented, let url = store.photoURL(for: record) else { found = .missing; return }
         let cloud = store.inCloud
+        let began = Date()
         while !Task.isCancelled {
             let f = await Task.detached(priority: .userInitiated) { ProofPicture.look(at: url, inCloud: cloud) }.value
+            guard case .waiting = f else { found = f; return }
+            if Date().timeIntervalSince(began) > 60,
+               await Task.detached(priority: .utility, operation: { !ProofPicture.isDownloading(url) }).value {
+                found = .missing
+                return
+            }
             found = f
-            guard case .waiting = f else { return }
             try? await Task.sleep(nanoseconds: 3_000_000_000)
         }
     }
@@ -237,7 +255,12 @@ struct ProofPhotoSection: View {
         .fullScreenCover(isPresented: $camera) {
             CameraPicker { image in
                 camera = false
-                if let raw = image?.jpegData(compressionQuality: 0.95) { keep(raw) }
+                guard let image else { return }
+                busy = true
+                Task {   // the camera's big picture is turned into bytes off the main thread
+                    let raw = await Task.detached(priority: .userInitiated) { image.jpegData(compressionQuality: 0.95) }.value
+                    if let raw { keep(raw) } else { busy = false; store.say("The photo could not be kept.") }
+                }
             }.ignoresSafeArea()
         }
         .photosPicker(isPresented: $library, selection: $picked, matching: .images)

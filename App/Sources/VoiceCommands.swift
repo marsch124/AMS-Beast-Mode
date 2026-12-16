@@ -1,6 +1,9 @@
 import AVFoundation
 import Speech
 import BeastCore
+#if os(macOS)
+import AppKit
+#endif
 
 /// 0.7 (pick 10): while a list runs, say "Beast, done", "Beast, skip", "Beast, one more minute", "Beast, pause"
 /// or "Beast, continue" (`VoiceWords` finds them; nothing counts without "Beast" first).
@@ -12,17 +15,31 @@ import BeastCore
 /// - After each command, every 50 seconds and after each hiccup it starts afresh, so the same words never count twice.
 ///   Five hiccups in a row: it gives up for this run and says so.
 /// - The iPhone's sound setting is `SoundDesk`'s: it keeps the iPhone's own microphone, so AirPods stay in full-quality music.
+/// - Time limit (0.7 review): paused more than 10 minutes, or the task more than 10 minutes over its time, it stops
+///   ("Voice commands stopped — tap Resume or Done to listen again") until the next Resume, Done or task. One 30-second
+///   check while a run is on; the same check stops the background loop after 10 minutes paused. On the Mac it also
+///   stops while the app is not in front.
 /// Never in test runs.
 @MainActor
 final class VoiceCommands: ObservableObject, RunListener {
     static let shared = VoiceCommands()
 
     /// What the run screen says under the buttons.
-    enum State: Equatable { case off, listening, notAllowed, notAvailable }
+    enum State: Equatable { case off, listening, notAllowed, notAvailable, notOnDevice, stopped }
     @Published private(set) var state: State = .off
 
     private var screenAllows = false
     private var gaveUp = false
+    /// This device cannot work out words on its own: remembered for the whole launch, shown only on the run screen.
+    private var deviceCannot = false
+    /// Paused too long or too far over its time: off until the next Resume, Done or task.
+    private var timedOut = false
+    /// The one 30-second check while a run is on.
+    private var checker: Timer?
+    /// The time limit counts from here at the earliest (moved on by every Resume, Done or new task).
+    private var countFrom = Date.distantPast
+    /// Paused or over its time for longer than this: the microphone goes off.
+    static let limit: TimeInterval = 600
     private var asking = false
     /// The app's own voice or tones are sounding.
     private var muted = false
@@ -44,32 +61,100 @@ final class VoiceCommands: ObservableObject, RunListener {
             let from = n.object as AnyObject?
             MainActor.assumeIsolated { VoiceCommands.shared.engineChanged(from) }
         }
+        #if os(macOS)
+        for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
+            _ = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { VoiceCommands.shared.update() }
+            }
+        }
+        #endif
+    }
+
+    private var appInFront: Bool {
+        #if os(macOS)
+        return NSApplication.shared.isActive
+        #else
+        return true
+        #endif
     }
 
     private var wanted: Bool {
-        screenAllows && AppHandles.runs?.run != nil && Prefs.voiceCommands && !Prefs.quiet && !gaveUp
+        screenAllows && AppHandles.runs?.run != nil && Prefs.voiceCommands && !Prefs.quiet && !gaveUp && !deviceCannot
+            && !timedOut && appInFront
+    }
+
+    /// Paused more than 10 minutes, or the task that is on more than 10 minutes over its time.
+    private func tooLong(_ run: ActiveRun, now: Date = Date()) -> Bool {
+        if let p = run.pausedAt { return now.timeIntervalSince(max(p, countFrom)) > Self.limit }
+        guard let end = run.stepEnd, now > end else { return false }
+        return now.timeIntervalSince(max(end, countFrom)) > Self.limit
+    }
+
+    /// Resume, Done or a new task: listening may start again, and the 10 minutes count afresh.
+    private func listenAgain() {
+        countFrom = Date()
+        guard timedOut else { return }
+        timedOut = false
+        update()
     }
 
     // MARK: - The run
 
-    func runStarted(_ run: ActiveRun) { gaveUp = false; errors = 0 }
+    func runStarted(_ run: ActiveRun) { gaveUp = false; errors = 0; timedOut = false; countFrom = Date(); startChecking() }
+
+    /// The next task (after Done or Skip): listening may start again.
+    func stepStarted(_ run: ActiveRun, after outcome: TaskResult.Outcome) { listenAgain() }
+
+    /// Resumed or a minute added: listening may start again. A pause alone changes nothing.
+    func runChanged(_ run: ActiveRun) { if !run.isPaused { listenAgain() } }
 
     func runEnded(_ record: RunRecord, completed: Bool) {
+        stopChecking()
         stopListening()
         screenAllows = false
+        timedOut = false
         if state != .notAllowed { state = .off }
     }
 
     /// From the run screen (beside the nod): may it listen now?
     func screen(allows: Bool) {
         screenAllows = allows
+        if AppHandles.runs?.run != nil { startChecking() }   // also a run restored after the app was closed
         update()
     }
 
+    private func startChecking() {
+        guard checker == nil, !Prefs.quiet else { return }
+        let t = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in
+            Task { @MainActor in VoiceCommands.shared.check() }
+        }
+        t.tolerance = 5
+        checker = t
+    }
+
+    private func stopChecking() { checker?.invalidate(); checker = nil }
+
+    /// Every 30 seconds while a run is on: the time limit for the microphone and the background loop.
+    private func check() {
+        guard let run = AppHandles.runs?.run else { stopChecking(); return }
+        if let p = run.pausedAt, Date().timeIntervalSince(p) > Self.limit { BackgroundSound.shared.longPause(run) }
+        if !timedOut, tooLong(run) { update() }
+    }
+
     private func update() {
+        if !timedOut, let run = AppHandles.runs?.run, tooLong(run) { timedOut = true }
+        if deviceCannot {
+            stopListening()
+            state = Prefs.voiceCommands && !Prefs.quiet ? .notOnDevice : .off
+            return
+        }
         guard wanted else {
             stopListening()
-            if state == .listening || !Prefs.voiceCommands { state = .off }
+            if timedOut, Prefs.voiceCommands, !Prefs.quiet, !gaveUp, AppHandles.runs?.run != nil, state != .notAllowed {
+                state = .stopped
+            } else if state == .listening || state == .stopped || !Prefs.voiceCommands {
+                state = .off
+            }
             return
         }
         let speech = SFSpeechRecognizer.authorizationStatus()
@@ -96,8 +181,11 @@ final class VoiceCommands: ObservableObject, RunListener {
     private func startListening() {
         if recognizer == nil { recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")) }
         guard let rec = recognizer, rec.supportsOnDeviceRecognition else {
-            // Never send a 45-minute run's sound to a server: no listening at all.
-            giveUp("Voice commands don't work on this device.")
+            // Never send a 45-minute run's sound to a server: no listening at all. Remembered for this launch;
+            // the run screen says it (no message at every start).
+            deviceCannot = true
+            stopListening()
+            state = .notOnDevice
             return
         }
         state = .listening

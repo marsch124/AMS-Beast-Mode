@@ -144,7 +144,7 @@ struct HistoryView: View {
             if open == run.id {
                 RunFacts(record: run)
                 if run.photo != nil || invented(run) { ProofPhotoBlock(record: run, invented: invented(run)) }
-                Button { store.remove(run); store.removePhotoFile(of: run) } label: { Label("Remove from log", systemImage: "trash.fill") }
+                Button { if store.remove(run) { store.removePhotoFile(of: run) } } label: { Label("Remove from log", systemImage: "trash.fill") }
                     .buttonStyle(SlabButton(Paint.of(4), size: 15, height: 32))
             }
         }

@@ -107,22 +107,24 @@ struct BeastPeekLayer: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
+        // 0.7 picture round: bottom left, where no list card, task name or main button sits (it covered the
+        // lists' Start and the task's name at the top right). Taps go through it.
+        ZStack(alignment: .bottomLeading) {
             Color.clear
             if let mood = peek.mood {
-                HStack(alignment: .center, spacing: -4) {
+                HStack(alignment: .center, spacing: -2) {
+                    BeastFace(mood).frame(width: 84, height: 84)
+                        .rotationEffect(.degrees(10))
                     Text(mood.word)
                         .font(Look.heavy(20)).foregroundStyle(Look.text).lineLimit(1).fixedSize()
                         .padding(.horizontal, 10).padding(.vertical, 5)
                         .background(Look.card, in: RoundedRectangle(cornerRadius: 8))
                         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Look.field, lineWidth: 1))
-                        .offset(y: 30)
-                    BeastFace(mood).frame(width: 110, height: 110)
-                        .rotationEffect(.degrees(-12))
+                        .offset(y: -18)
                 }
-                .padding(.top, 34)
-                .offset(x: 16)
-                .transition(calm || peek.held ? .opacity : .move(edge: .trailing).combined(with: .opacity))
+                .padding(.bottom, 4)
+                .offset(x: -6)
+                .transition(calm || peek.held ? .opacity : .move(edge: .leading).combined(with: .opacity))
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(mood.word)
                 .accessibilityIdentifier("beastPeek-\(mood.rawValue)")

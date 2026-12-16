@@ -1,5 +1,8 @@
 import AVFoundation
 import BeastCore
+#if os(iOS)
+import UIKit
+#endif
 
 /// 0.7: the ONE owner of the iPhone's sound setting (the audio session). The shout, the call-outs, the background
 /// sound and the voice commands never touch it themselves: each tells the desk one fact, and the desk sets the
@@ -39,7 +42,15 @@ final class SoundDesk {
         observers.append(c.addObserver(forName: AVAudioSession.interruptionNotification, object: s, queue: .main) { n in
             let raw = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
             let began = raw.flatMap(AVAudioSession.InterruptionType.init) == .began
+            // "Began" only because the app was suspended in the background is no real interruption: ignore it,
+            // or the app would come back thinking a call still holds the sound.
+            // (1 = `.appWasSuspended`, named by number: Apple marks the name old, yet older systems still send it.)
+            let reason = n.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt
+            if began, reason == 1 { return }
             MainActor.assumeIsolated { SoundDesk.shared.interruption(began: began) }
+        })
+        observers.append(c.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { SoundDesk.shared.wake() }
         })
         observers.append(c.addObserver(forName: AVAudioSession.routeChangeNotification, object: s, queue: .main) { _ in
             MainActor.assumeIsolated { SoundDesk.shared.routeChanged() }
@@ -77,6 +88,15 @@ final class SoundDesk {
             BackgroundSound.shared.duck(false)
             VoiceCommands.shared.voiceSounding(false)    // a fresh start, after the session is settled
         }
+    }
+
+    /// The app came to the front, or a run starts: an interruption whose end never arrived is over now,
+    /// and the session is set afresh for what is going on.
+    func wake() {
+        #if os(iOS)
+        guard !Prefs.quiet else { return }
+        if interrupted { interruption(began: false) } else { apply() }
+        #endif
     }
 
     // MARK: - The session (iPhone)

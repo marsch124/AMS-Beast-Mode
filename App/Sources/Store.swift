@@ -585,7 +585,9 @@ final class Store: ObservableObject {
 
     /// Keeps a finished Beast Mode.
     func add(_ run: RunRecord) { put(run, in: \.runs) }
-    func remove(_ run: RunRecord) { remove(run.id, in: \.runs) }
+    /// True when the run was really removed (false: this device needs an update, or it was not there / already gone).
+    @discardableResult
+    func remove(_ run: RunRecord) -> Bool { remove(run.id, in: \.runs) }
 
     /// Saves a record (new or changed): stamps it, writes the log line, saves.
     @discardableResult
@@ -608,9 +610,10 @@ final class Store: ObservableObject {
         return true
     }
 
-    private func remove<T: Record>(_ id: UUID, in path: WritableKeyPath<AppData, [T]>) {
-        guard !needsUpdate else { say("Update this device first."); return }
-        guard let i = data[keyPath: path].firstIndex(where: { $0.id == id }), !data[keyPath: path][i].isRemoved else { return }
+    @discardableResult
+    private func remove<T: Record>(_ id: UUID, in path: WritableKeyPath<AppData, [T]>) -> Bool {
+        guard !needsUpdate else { say("Update this device first."); return false }
+        guard let i = data[keyPath: path].firstIndex(where: { $0.id == id }), !data[keyPath: path][i].isRemoved else { return false }
         let before = data[keyPath: path][i]
         let now = Date.stamp
         var gone = before
@@ -619,6 +622,7 @@ final class Store: ObservableObject {
         log(ChangeLog.line(before: before, after: gone, device: deviceName, now: now))
         data.savedAt = now
         scheduleSave()
+        return true
     }
 
     func updateSettings(_ change: (inout AppSettings) -> Void) {
@@ -761,13 +765,43 @@ extension Store {
     /// Clears the files of removed runs — never one that a live run points to. Only once the shared file is read.
     func tidyPhotos() -> Bool {
         guard fileState == .ready, !needsUpdate else { return false }
-        let live = Set(data.runs.filter { !$0.isRemoved }.compactMap(\.photo))
-        let gone = Set(data.runs.filter(\.isRemoved).compactMap(\.photo)).subtracting(live).filter(Store.safePhotoName)
+        let liveRuns = data.runs.filter { !$0.isRemoved }
+        let live = Set(liveRuns.compactMap(\.photo)).union(liveRuns.map { $0.id.uuidString + ".jpg" })
+        // A removed run's photo by its name — and by its id, in case the name never reached this device.
+        let removed = data.runs.filter(\.isRemoved)
+        let gone = Set(removed.compactMap(\.photo)).union(removed.map { $0.id.uuidString + ".jpg" })
+            .subtracting(live).filter(Store.safePhotoName)
         let folder = photosFolder
         if !gone.isEmpty {
             Task.detached(priority: .utility) { for name in gone { _ = Store.deletePhoto(at: folder.appendingPathComponent(name)) } }
         }
         return true
+    }
+
+    /// Photos kept while iCloud was off sit in this device's own Photos folder: once the store is in iCloud they
+    /// move into the iCloud Photos folder (coordinated, off the main thread). A file whose name is already there
+    /// is never overwritten — it stays where it was.
+    func movePhotosIntoCloud() {
+        guard inCloud, !isTestRun else { return }
+        let from = localCopyFolder.appendingPathComponent("Photos")
+        let to = photosFolder
+        guard from.standardizedFileURL != to.standardizedFileURL else { return }
+        Task.detached(priority: .utility) { Store.movePhotos(from: from, to: to) }
+    }
+
+    nonisolated static func movePhotos(from: URL, to: URL) {
+        let fm = FileManager.default
+        guard let names = try? fm.contentsOfDirectory(atPath: from.path), names.contains(where: safePhotoName) else { return }
+        do { try fm.createDirectory(at: to, withIntermediateDirectories: true) } catch { return }
+        for name in names where safePhotoName(name) {
+            let src = from.appendingPathComponent(name), dst = to.appendingPathComponent(name)
+            let standIn = to.appendingPathComponent("." + name + ".icloud")
+            var err: NSError?
+            NSFileCoordinator().coordinate(writingItemAt: src, options: .forMoving, writingItemAt: dst, options: .forReplacing, error: &err) { s, d in
+                guard !fm.fileExists(atPath: d.path), !fm.fileExists(atPath: standIn.path) else { return }
+                try? fm.moveItem(at: s, to: d)
+            }
+        }
     }
 
     // Off the main thread, coordinated (another device's iCloud may be writing the same folder).

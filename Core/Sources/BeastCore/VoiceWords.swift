@@ -1,13 +1,16 @@
 import Foundation
 
 /// 0.7 (pick 10): finds a spoken command in what the microphone heard while a list runs.
-/// A command only counts right after the wake word "Beast" (or what the recogniser may hear instead:
-/// beasts, best, bees, beat) — at most four words after it. Only the LAST wake word in the text counts.
+/// A command only counts right after the wake word "Beast" or "Beasts" — at most four words after it.
+/// What the recogniser may hear instead (best, bees, beat) counts only when the command is the very next word
+/// ("best done" counts, "the best thing I've ever done" does not). Only the LAST wake word in the text counts.
 /// Without the wake word nothing ever counts: the app's own shouts say "I stop when I'm done", and music has words.
 public enum VoiceWords {
     public enum Command: Equatable, Sendable { case done, skip, addMinute, pause, resume }
 
-    public static let wakeWords: Set<String> = ["beast", "beasts", "best", "bees", "beat"]
+    public static let wakeWords: Set<String> = ["beast", "beasts"]
+    /// Words the recogniser may hear instead of "Beast": they count only with the command right after them.
+    public static let lookAlikes: Set<String> = ["best", "bees", "beat"]
     /// How many words after the wake word a command may start and end in.
     public static let reach = 4
 
@@ -27,12 +30,23 @@ public enum VoiceWords {
             .replacingOccurrences(of: "’", with: "").replacingOccurrences(of: "'", with: "")
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
             .filter { !$0.isEmpty }
-        guard let wake = words.lastIndex(where: { wakeWords.contains($0) }) else { return nil }
+        let wake = words.indices.last { i in
+            if wakeWords.contains(words[i]) { return true }
+            return lookAlikes.contains(words[i]) && commandStarting(at: 0, in: Array(words[(i + 1)...])) != nil
+        }
+        guard let wake else { return nil }
         let after = Array(words[(wake + 1)...].prefix(reach))
-        for start in after.indices {
-            for (command, phrase) in phrases where start + phrase.count <= after.count {
-                if Array(after[start..<(start + phrase.count)]) == phrase { return command }
-            }
+        let starts = wakeWords.contains(words[wake]) ? Array(after.indices) : [0]
+        for start in starts {
+            if let command = commandStarting(at: start, in: after) { return command }
+        }
+        return nil
+    }
+
+    /// The command whose words begin exactly at `start` in `words`, if any.
+    static func commandStarting(at start: Int, in words: [String]) -> Command? {
+        for (command, phrase) in phrases where start + phrase.count <= words.count {
+            if Array(words[start..<(start + phrase.count)]) == phrase { return command }
         }
         return nil
     }

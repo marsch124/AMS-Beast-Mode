@@ -17,6 +17,9 @@ struct PaperPhotoView: View {
     @State private var reading = false
     @State private var problem: String?
     @State private var sent = false
+    /// Set when the page goes away (Back, Cancel, swiped away): a reading that ends later is dropped.
+    @State private var life = Life()
+    final class Life { var gone = false }
     #if os(iOS)
     @State private var pick: PhotosPickerItem?
     @State private var camera = false
@@ -53,7 +56,7 @@ struct PaperPhotoView: View {
             Task {
                 let data = try? await item.loadTransferable(type: Data.self)
                 guard let data else { finish(nil, failed: "That photo could not be opened. Try another one."); return }
-                read(PaperReader.image(from: data))
+                read(await Task.detached(priority: .userInitiated) { PaperReader.image(from: data) }.value)
             }
         }
         .fullScreenCover(isPresented: $camera) {
@@ -72,13 +75,20 @@ struct PaperPhotoView: View {
                 return
             }
             reading = true; problem = nil
-            let open = url.startAccessingSecurityScopedResource()
-            let data = try? Data(contentsOf: url)
-            if open { url.stopAccessingSecurityScopedResource() }
-            guard let data else { finish(nil, failed: "That picture could not be opened. Try another one."); return }
-            read(PaperReader.image(from: data))
+            Task {
+                // Read and made small off the main thread: a big picture must not freeze the window.
+                let shot = await Task.detached(priority: .userInitiated) { () -> PaperReader.Shot?? in
+                    let open = url.startAccessingSecurityScopedResource()
+                    defer { if open { url.stopAccessingSecurityScopedResource() } }
+                    guard let data = try? Data(contentsOf: url) else { return .none }
+                    return .some(PaperReader.image(from: data))
+                }.value
+                guard let shot else { finish(nil, failed: "That picture could not be opened. Try another one."); return }
+                read(shot)
+            }
         }
         #endif
+        .onDisappear { life.gone = true }
     }
 
     @ViewBuilder private var buttons: some View {
@@ -140,7 +150,7 @@ struct PaperPhotoView: View {
     private func finish(_ draft: ListDraft?, failed: String) {
         reading = false
         guard let draft, !draft.isEmpty else { problem = failed; return }
-        guard !sent else { return }
+        guard !sent, !life.gone else { return }
         sent = true
         onDraft(draft)
     }

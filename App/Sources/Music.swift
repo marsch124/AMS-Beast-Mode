@@ -25,8 +25,13 @@ final class Music: RunListener {
         guard !name.isEmpty, !Prefs.quiet else { return }
         let id = run.id
         Task { @MainActor in
-            let ok = await MusicBox.play(name)
-            guard ok else {
+            let outcome = await MusicBox.play(name)
+            switch outcome {
+            case .playing: break
+            case .notAllowed:
+                AppHandles.store?.say("Beast Mode may not use your music. Allow it in the system's Settings, under Beast Mode.")
+                return
+            case .notFound:
                 AppHandles.store?.say("The playlist “\(name)” was not found in the Music app.")
                 return
             }
@@ -38,6 +43,17 @@ final class Music: RunListener {
                 MusicBox.pause()   // the run is already over
             }
         }
+    }
+
+    /// The run screen is (back) on. A run restored after the app was closed: its playlist is taken as this app's
+    /// music again (nothing is played), so Pause and End still control it. A run this launch started is left alone.
+    func resume(_ run: ActiveRun) {
+        guard !Prefs.quiet, currentRun != run.id else { return }
+        currentRun = run.id
+        let name = (run.playlist ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { owned = nil; return }
+        owned = run.id
+        wasPaused = run.isPaused
     }
 
     func runChanged(_ run: ActiveRun) {
@@ -58,6 +74,8 @@ final class Music: RunListener {
 enum MusicBox {
     /// What asking for the owner's playlists came to.
     enum Lookup: Equatable { case names([String]), notAllowed, failed }
+    /// What starting a playlist came to.
+    enum Outcome: Equatable { case playing, notFound, notAllowed }
 
     /// Pictures and tests: invented names only; never a permission, never the Music app.
     static let invented = ["Morning power", "Deep focus", "Garage rock", "Slow Sunday"]
@@ -73,13 +91,19 @@ enum MusicBox {
         return "\"" + inner + "\""
     }
 
+    /// The Mac's "control Music" question was answered No (errAEEventNotPermitted).
+    static let notPermitted = -1743
+
     /// Runs a script on the queue; nil when it failed or was refused.
-    private static func run(_ source: String) async -> NSAppleEventDescriptor? {
-        await withCheckedContinuation { (c: CheckedContinuation<NSAppleEventDescriptor?, Never>) in
+    private static func run(_ source: String) async -> NSAppleEventDescriptor? { await runTelling(source).result }
+
+    /// Runs a script on the queue: the result, or the error number when it failed or was refused.
+    private static func runTelling(_ source: String) async -> (result: NSAppleEventDescriptor?, error: Int?) {
+        await withCheckedContinuation { (c: CheckedContinuation<(result: NSAppleEventDescriptor?, error: Int?), Never>) in
             queue.async {
                 var error: NSDictionary?
                 let result = NSAppleScript(source: source)?.executeAndReturnError(&error)
-                c.resume(returning: error == nil ? result : nil)
+                if let error { c.resume(returning: (nil, (error[NSAppleScript.errorNumber] as? Int) ?? -1)) } else { c.resume(returning: (result, nil)) }
             }
         }
     }
@@ -99,7 +123,9 @@ enum MusicBox {
         }.value
         return .names(tidy(names))
         #else
-        guard let list = await run("tell application \"Music\" to get name of every user playlist") else { return .failed }
+        let asked = await runTelling("tell application \"Music\" to get name of every user playlist")
+        if asked.error == notPermitted { return .notAllowed }
+        guard let list = asked.result else { return .failed }
         var names: [String] = []
         if list.numberOfItems > 0 { for i in 1...list.numberOfItems { if let n = list.atIndex(i)?.stringValue { names.append(n) } } }
         else if let one = list.stringValue { names.append(one) }
@@ -112,16 +138,20 @@ enum MusicBox {
             .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 
-    /// Starts the playlist with this name. False when it is not there or music may not be used.
-    @MainActor static func play(_ name: String) async -> Bool {
+    /// Starts the playlist with this name, and says why when it cannot.
+    @MainActor static func play(_ name: String) async -> Outcome {
         #if os(iOS)
-        guard MPMediaLibrary.authorizationStatus() == .authorized else { return false }
+        var status = MPMediaLibrary.authorizationStatus()
+        if status == .notDetermined {
+            status = await withCheckedContinuation { c in MPMediaLibrary.requestAuthorization { c.resume(returning: $0) } }
+        }
+        guard status == .authorized else { return .notAllowed }
         let found: Bool = await Task.detached { !(query(name).collections ?? []).isEmpty }.value
-        guard found else { return false }
+        guard found else { return .notFound }
         let player = MPMusicPlayerController.systemMusicPlayer
         player.setQueue(with: query(name))
         player.play()
-        return true
+        return .playing
         #else
         let n = quoted(name)
         let script = """
@@ -131,7 +161,9 @@ enum MusicBox {
             return true
         end tell
         """
-        return await run(script)?.booleanValue ?? false
+        let r = await runTelling(script)
+        if r.error == notPermitted { return .notAllowed }
+        return r.result?.booleanValue == true ? .playing : .notFound
         #endif
     }
 
@@ -244,7 +276,7 @@ struct PlaylistPicker: View {
                 Text(title).font(.body.weight(value.isEmpty ? .bold : .semibold)).foregroundStyle(Look.text).lineLimit(1)
                 Spacer()
                 if chosen == value {
-                    Image(systemName: "checkmark").font(.system(size: 20, weight: .black)).foregroundStyle(Paint.of(6).fill)
+                    Image(systemName: "checkmark").font(.system(size: 20, weight: .black)).foregroundStyle(Paint.of(5).fill)
                 }
             }.padding(.vertical, 6).contentShape(Rectangle())
         }

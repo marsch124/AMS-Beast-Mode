@@ -143,7 +143,7 @@ public enum ListWords {
     private static func number(_ t: [Token], at i: Int) -> (Double, Int)? {
         guard i < t.count, !t[i].isBreak else { return nil }
         let w = t[i].low
-        if let d = Double(w) { return (d, 1) }
+        if let d = Double(w) { return d.isFinite ? (d, 1) : nil }
         if w == "a" || w == "an" { return (1, 1) }
         let parts = w.split(separator: "-").map(String.init)
         if parts.count == 2, let a = tens[parts[0]], let b = units[parts[1]], b < 10 { return (Double(a + b), 1) }
@@ -165,13 +165,16 @@ public enum ListWords {
     /// and how many words it took.
     static func minutesPhrase(_ t: [Token], at i: Int) -> (Int, Int)? {
         guard i < t.count, !t[i].isBreak else { return nil }
-        func clamp(_ m: Double) -> Int { min(max(Int(m.rounded()), 1), Limits.maxMinutes) }
         // "3min", "10m"
         let w = t[i].low
-        if let r = w.range(of: #"^(\d+(?:\.\d+)?)(m|min|mins|minutes?)$"#, options: .regularExpression), r == w.startIndex..<w.endIndex,
-           let d = Double(w.prefix { $0.isNumber || $0 == "." }) { return (clamp(d), 1) }
-        if let r = w.range(of: #"^(\d+(?:\.\d+)?)(h|hr|hrs|hours?)$"#, options: .regularExpression), r == w.startIndex..<w.endIndex,
-           let d = Double(w.prefix { $0.isNumber || $0 == "." }) { return (clamp(d * 60), 1) }
+        if let r = w.range(of: #"^(\d+(?:\.\d+)?)(m|min|mins|minutes?)$"#, options: .regularExpression), r == w.startIndex..<w.endIndex {
+            guard let d = Double(w.prefix { $0.isNumber || $0 == "." }), let m = clampedMinutes(d) else { return nil }
+            return (m, 1)
+        }
+        if let r = w.range(of: #"^(\d+(?:\.\d+)?)(h|hr|hrs|hours?)$"#, options: .regularExpression), r == w.startIndex..<w.endIndex {
+            guard let d = Double(w.prefix { $0.isNumber || $0 == "." }), let m = clampedMinutes(d * 60) else { return nil }
+            return (m, 1)
+        }
         for lead in [["half", "an", "hour"], ["half", "a", "hour"], ["a", "half", "hour"], ["half", "hour"]] where words(t, at: i, lead) {
             return (30, lead.count)
         }
@@ -182,17 +185,22 @@ public enum ListWords {
         var j = i + len
         // "one and a half hours"
         if words(t, at: j, ["and", "a", "half"]), j + 3 < t.count, hourWords.contains(t[j + 3].low) {
-            return (clamp((n + 0.5) * 60), len + 4)
+            guard let m = clampedMinutes((n + 0.5) * 60) else { return nil }
+            return (m, len + 4)
         }
         guard j < t.count else { return nil }
         let unit = t[j].low
-        if minuteWords.contains(unit) { return (clamp(n), len + 1) }
+        if minuteWords.contains(unit) {
+            guard let m = clampedMinutes(n) else { return nil }
+            return (m, len + 1)
+        }
         if hourWords.contains(unit) {
             j += 1
             var m = n * 60
             if words(t, at: j, ["and", "a", "half"]) { m += 30; j += 3 }
             else if words(t, at: j, ["and", "half"]) { m += 30; j += 2 }
-            return (clamp(m), j - i)
+            guard let c = clampedMinutes(m) else { return nil }
+            return (c, j - i)
         }
         return nil
     }
@@ -264,7 +272,7 @@ public enum ListWords {
     private static func minutes(in piece: String, bareMustFit: Bool) -> Int? {
         let p = piece.lowercased()
         guard let nr = p.range(of: #"\d+(?:[.,]\d+)?"#, options: .regularExpression),
-              let n = Double(p[nr].replacingOccurrences(of: ",", with: ".")) else { return nil }
+              let n = Double(p[nr].replacingOccurrences(of: ",", with: ".")), n.isFinite else { return nil }
         let after = p[nr.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: " .)"))
         let isHours = after.hasPrefix("h")
         let hasUnit = isHours || after.hasPrefix("m") || after.hasPrefix("'")
@@ -274,7 +282,14 @@ public enum ListWords {
         }
         let m = isHours ? n * 60 : n
         guard m > 0 else { return nil }
-        return min(max(Int(m.rounded()), 1), Limits.maxMinutes)
+        return clampedMinutes(m)
+    }
+
+    /// Minutes as a whole number 1…120; nil for "nan" or "infinity". Clamped BEFORE it becomes an Int,
+    /// so a huge number ("1000000000000000000000000m") can never crash.
+    static func clampedMinutes(_ m: Double) -> Int? {
+        guard m.isFinite else { return nil }
+        return Int(min(max(m.rounded(), 1), Double(Limits.maxMinutes)))
     }
 
     /// First letter a capital, the rest as written.

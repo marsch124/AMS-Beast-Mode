@@ -58,7 +58,7 @@ enum WhatsNewList {
                 "New switches: Call-outs, Voice commands and The beast pops up. All three are on from the start.",
             ]),
             WhatsNewGroup(title: "How it works", symbol: "questionmark.circle.fill", lines: [
-                "New parts for everything above, and new signs: the lock with Hard, the plum tick circle, the camera with Photo, and the microphone line.",
+                "New parts for everything above, and new signs: the lock with Hard, the blue tick circle, the camera with Photo, and the microphone line.",
             ]),
         ]),
         WhatsNewVersion(number: "0.6.4", date: "16 Dec 2026", groups: [
