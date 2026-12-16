@@ -86,7 +86,7 @@ struct RootView: View {
                 SummaryView(record: record).transition(.opacity)
             }
             if splash {
-                Splash { withAnimation(.easeIn(duration: 0.25)) { splash = false } }
+                Splash { withAnimation(.easeIn(duration: 0.25)) { splash = false }; BeastPeek.shared.appOpened() }
                     .transition(.opacity)
                     .zIndex(10)
             }
@@ -113,6 +113,6 @@ struct RootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .beastOpenRun)) { _ in if runs.run != nil { runs.showing = true } }
         // A reminder tapped while the app was closed: now the screens can hear it.
-        .onAppear { Reminders.shared.screenIsReady() }
+        .onAppear { Reminders.shared.screenIsReady(); if !splash { BeastPeek.shared.appOpened() } }
     }
 }
