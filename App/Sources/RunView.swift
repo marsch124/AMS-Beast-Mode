@@ -52,6 +52,10 @@ struct RunView: View {
                     .lineLimit(1).minimumScaleFactor(0.5).accessibilityIdentifier("runHeading")
                 Text("TASK \(run.index + 1) OF \(run.steps.count)").font(Look.heavy(24)).foregroundStyle(Look.soft)
                     .accessibilityIdentifier("runCount")
+                if run.isHard {   // 0.7: no Pause and no Skip — the lock always with its word
+                    Label("HARD MODE", systemImage: "lock.fill").font(Look.heavy(14)).foregroundStyle(Look.maroon)
+                        .accessibilityIdentifier("runHard")
+                }
             }.frame(maxWidth: .infinity)
             // One block per task: done = moss, skipped = plum, the one that is on = orange, to come = grey.
             HStack(spacing: 4) {
@@ -150,10 +154,13 @@ struct RunView: View {
             Button { runs.addMinute() } label: { HStack(spacing: 10) { Image(systemName: "plus"); Text("1 MIN"); KeyHint(key: "1") } }
                 .buttonStyle(SlabButton(Paint.of(5), size: 34, height: 70)).keyboardShortcut("1", modifiers: []).accessibilityIdentifier("runAddMinute")
             HStack(spacing: 6) {
-                Button { runs.pauseOrResume() } label: { small(run.isPaused ? "play.fill" : "pause.fill", run.isPaused ? "RESUME" : "PAUSE", "P") }
-                    .buttonStyle(SlabButton(Paint.of(3), size: 14, height: 54)).keyboardShortcut("p", modifiers: []).accessibilityIdentifier("runPause")
-                Button { runs.skip() } label: { small("forward.end.fill", "SKIP", "S") }
-                    .buttonStyle(SlabButton(Paint.of(2), size: 14, height: 54)).keyboardShortcut("s", modifiers: []).accessibilityIdentifier("runSkip")
+                // 0.7 hard mode: no Pause and no Skip (not shown, so P and S do nothing); PARAGON and END share the row.
+                if !run.isHard {
+                    Button { runs.pauseOrResume() } label: { small(run.isPaused ? "play.fill" : "pause.fill", run.isPaused ? "RESUME" : "PAUSE", "P") }
+                        .buttonStyle(SlabButton(Paint.of(3), size: 14, height: 54)).keyboardShortcut("p", modifiers: []).accessibilityIdentifier("runPause")
+                    Button { runs.skip() } label: { small("forward.end.fill", "SKIP", "S") }
+                        .buttonStyle(SlabButton(Paint.of(2), size: 14, height: 54)).keyboardShortcut("s", modifiers: []).accessibilityIdentifier("runSkip")
+                }
                 Button { showNote = true } label: { small("tray.and.arrow.down.fill", "PARAGON", "N") }
                     .buttonStyle(SlabButton(Paint.of(6), size: 14, height: 54)).keyboardShortcut("n", modifiers: []).accessibilityIdentifier("runParagon")
                 Button { askStop = true } label: { small("stop.fill", "END", "E") }

@@ -209,10 +209,11 @@ struct ListCard: View {
                     Text(list.name.isEmpty ? "NO NAME" : list.name).font(Look.heavy(24)).textCase(.uppercase).foregroundStyle(paint.ink)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Text(Schedule.summary(list, Schedule.calendar())).font(.caption.weight(.bold)).foregroundStyle(paint.ink).lineLimit(2)
-                    if list.inCalendar || list.reminders {
+                    if list.inCalendar || list.reminders || list.hard {
                         HStack(spacing: 8) {
                             if list.reminders, list.startMinute != nil { Label("Reminders", systemImage: "bell.fill") }
                             if list.inCalendar { Label("In Calendar", systemImage: "calendar") }
+                            if list.hard { Label("Hard", systemImage: "lock.fill").accessibilityIdentifier("hard-\(list.name)") }   // 0.7
                         }.font(.caption2.weight(.bold)).foregroundStyle(paint.ink)
                     }
                 }

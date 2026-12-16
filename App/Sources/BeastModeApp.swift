@@ -30,8 +30,8 @@ struct BeastModeApp: App {
                 .onAppear {
                     // Whenever the lists change (here or on another device): plan the reminders anew.
                     let center = runs
-                    store.didChange = { center.replan() }
-                    runs.replan()
+                    store.didChange = { center.replan(); BeastShortcuts.updateAppShortcutParameters() }   // 0.7: Siri learns the list names
+                    runs.replan(); BeastShortcuts.updateAppShortcutParameters(); IntentDoor.screenIsReady()   // 0.7: a "Start a list" that opened the app
                 }
                 .onChange(of: phase) { _, p in
                     // Coming back to the app: fetch what another device saved. Leaving it: write at once.
