@@ -41,10 +41,12 @@ struct RunView: View {
                         .foregroundStyle(i == run.index ? (over ? Look.over : Look.orange) : s.outcome == .done ? Look.moss : s.outcome == .skipped ? Look.skipped : Look.fur.opacity(0.45))
                 }
             }
-            Spacer(minLength: 0)
-            clock(run, now: now, over: over, left: left)
+            // 0.6.1: the task's name at the top, right under the blocks (the owner's wish); it was under the clock.
             Text(run.current?.name ?? "").font(Look.heavy(38)).textCase(.uppercase).foregroundStyle(over ? Look.over : Look.orange)
                 .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.5).accessibilityIdentifier("runTask")
+                .frame(maxWidth: .infinity).padding(.top, 6)
+            Spacer(minLength: 0)
+            clock(run, now: now, over: over, left: left)
             Spacer(minLength: 0)
             buttons(run, paint: paint, over: over)
             info(run, now: now)
@@ -54,7 +56,7 @@ struct RunView: View {
         // A buzz the moment the task's time is up (the sound comes from the alarm itself).
         .sensoryFeedback(.warning, trigger: over)
         .sensoryFeedback(.impact(weight: .heavy), trigger: run.index)
-        .sheet(isPresented: $showNote) { ParagonNote(task: run.current?.name ?? "") }
+        .sheet(isPresented: $showNote) { ParagonNote(list: run.listName, task: run.current?.name ?? "") }
         .onAppear { listen(run); if RunMode.openKey == "note" { showNote = true } }   // "-open:note": pictures only
         .onChange(of: run.isPaused) { _, _ in if let r = runs.run { listen(r) } }
         .onChange(of: showNote) { _, _ in if let r = runs.run { listen(r) } }
@@ -123,11 +125,12 @@ struct RunView: View {
             Button { runs.done() } label: { HStack(spacing: 10) { Image(systemName: "checkmark"); Text("DONE"); KeyHint(key: "↩") } }
                 .buttonStyle(SlabButton(Paint.of(1), size: 56, height: 104))
                 .keyboardShortcut(.defaultAction).accessibilityIdentifier("runDone")
+            // 0.6.1: 1 MIN in its own wide row, much bigger (the owner's wish); it was one of four small buttons.
+            Button { runs.addMinute() } label: { HStack(spacing: 10) { Image(systemName: "plus"); Text("1 MIN"); KeyHint(key: "1") } }
+                .buttonStyle(SlabButton(Paint.of(5), size: 34, height: 70)).keyboardShortcut("1", modifiers: []).accessibilityIdentifier("runAddMinute")
             HStack(spacing: 6) {
                 Button { runs.pauseOrResume() } label: { small(run.isPaused ? "play.fill" : "pause.fill", run.isPaused ? "RESUME" : "PAUSE", "P") }
                     .buttonStyle(SlabButton(Paint.of(3), size: 14, height: 54)).keyboardShortcut("p", modifiers: []).accessibilityIdentifier("runPause")
-                Button { runs.addMinute() } label: { small("plus", "1 MIN", "1") }
-                    .buttonStyle(SlabButton(Paint.of(5), size: 14, height: 54)).keyboardShortcut("1", modifiers: []).accessibilityIdentifier("runAddMinute")
                 Button { runs.skip() } label: { small("forward.end.fill", "SKIP", "S") }
                     .buttonStyle(SlabButton(Paint.of(2), size: 14, height: 54)).keyboardShortcut("s", modifiers: []).accessibilityIdentifier("runSkip")
                 Button { showNote = true } label: { small("tray.and.arrow.down.fill", "PARAGON", "N") }
@@ -153,27 +156,37 @@ struct Tooth: Shape {
 struct ParagonNote: View {
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
+    let list: String
     let task: String
     @State private var text = ""
     @FocusState private var typing: Bool
 
-    static func link(_ text: String) -> URL? {
-        var parts = URLComponents()
-        parts.scheme = "amspara"; parts.host = "capture"
-        parts.queryItems = [URLQueryItem(name: "text", value: text), URLQueryItem(name: "target", value: "inbox")]
-        return parts.url
-    }
+    #if os(macOS)
+    static let group = "D24ENP83QQ.group.com.schabbauer.amspara"
+    #else
+    static let group = "group.com.schabbauer.amspara"
+    #endif
 
     private var clean: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    /// 0.6.1: written straight into PARAGON's waiting list, so PARAGON does not open; the list and task go with it.
+    /// Added at the end in one step, the same way AMS Seedboard does, so the two apps never write into each other.
     private func send() {
-        guard !clean.isEmpty, let url = Self.link(clean) else { return }
-        let store = store
-        openURL(url) { ok in
-            Task { @MainActor in store.say(ok ? "Sent to PARAGON's Inbox." : "PARAGON did not open. Is it on this device?") }
+        guard !clean.isEmpty else { return }
+        do {
+            guard let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.group) else { throw CocoaError(.fileNoSuchFile) }
+            let url = folder.appendingPathComponent(ParagonLine.fileName)
+            let data = try ParagonLine.data(note: clean, list: list, task: task, now: Date())
+            let fd = open(url.path, O_WRONLY | O_APPEND | O_CREAT, 0o644)
+            guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            defer { try? handle.close() }
+            try handle.write(contentsOf: data)
+            store.say("Sent to PARAGON's Inbox. It is filed when PARAGON opens next.")
+            dismiss()
+        } catch {
+            store.say("Not sent: PARAGON's Inbox could not be reached. Your words are still here.")
         }
-        dismiss()
     }
 
     var body: some View {
@@ -189,7 +202,11 @@ struct ParagonNote: View {
             .buttonStyle(.plain).foregroundStyle(Paint.of(6).fill).font(.body.weight(.semibold))
             HStack(spacing: 8) {
                 IconSquare(symbol: "tray.and.arrow.down.fill", fill: Paint.of(6).fill, ink: Paint.of(6).ink)
-                Text("Goes to PARAGON's Inbox. The clock runs on.").font(.subheadline).foregroundStyle(Look.soft)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Goes to PARAGON's Inbox; PARAGON stays closed. The clock runs on.").font(.subheadline).foregroundStyle(Look.soft)
+                    Text("Added by itself: \(list) · \(task)").font(.subheadline.weight(.semibold)).foregroundStyle(Look.text)
+                        .lineLimit(2).accessibilityIdentifier("noteFrom")
+                }
             }
             TextEditor(text: $text).font(.body).foregroundStyle(Look.text).scrollContentBackground(.hidden)
                 .padding(6).frame(minHeight: 110).background(Look.field, in: RoundedRectangle(cornerRadius: 8))

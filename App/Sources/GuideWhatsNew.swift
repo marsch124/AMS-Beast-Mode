@@ -6,6 +6,18 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.6.1", date: "16 Dec 2026", groups: [
+            WhatsNewGroup(title: "The running screen", symbol: "flame.fill", lines: [
+                "The task's name now stands at the top, right under the row of blocks. Before, it was under the clock.",
+                "1 MIN is now a big blue button of its own, right under Done: 70 points high with big letters. Before, it was one of four small buttons, 54 points high.",
+                "The row under it now has three buttons: Pause, Skip and PARAGON.",
+            ]),
+            WhatsNewGroup(title: "Notes to PARAGON", symbol: "tray.and.arrow.down.fill", lines: [
+                "Send no longer opens PARAGON: you stay in Beast Mode. The note waits in PARAGON's shared box and lands in its Inbox the next time PARAGON opens.",
+                "The list's name and the task are added to the note by themselves, like this: Buy new sponges — Beast Mode: Noon attack · Take out the dishes.",
+                "The note page shows what will be added, under the first line.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.6", date: "16 Dec 2026", groups: [
             WhatsNewGroup(title: "New: a shout at each task", symbol: "speaker.wave.3.fill", lines: [
                 "When a task starts, a voice reads one of seven quotes out loud, such as Who's gonna carry the boat? and Stay hard.",

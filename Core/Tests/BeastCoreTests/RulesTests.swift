@@ -90,3 +90,17 @@ final class QuoteBagTests: XCTestCase {
         XCTAssertNotEqual(second, first.last)
     }
 }
+
+final class ParagonLineTests: XCTestCase {
+    /// The list and the task are added by themselves, and the line reads back the way PARAGON reads it.
+    func testTheNoteCarriesListAndTaskAndReadsBackAsOneInboxLine() throws {
+        let raw = try ParagonLine.data(note: " Buy new sponges ", list: "Noon attack", task: "Take out the dishes", now: Date(timeIntervalSince1970: 0))
+        XCTAssertEqual(raw.last, 0x0A)
+        let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601
+        let line = try d.decode(ParagonLine.Waiting.self, from: raw.dropLast())
+        XCTAssertEqual(line.text, "Buy new sponges — Beast Mode: Noon attack · Take out the dishes")
+        XCTAssertEqual(line.target, .inbox)
+        XCTAssertTrue(line.asTask)
+        XCTAssertEqual(String(decoding: raw, as: UTF8.self).contains("\"inbox\":{}"), true)
+    }
+}
