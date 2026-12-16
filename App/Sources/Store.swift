@@ -769,11 +769,22 @@ extension Store {
         let live = Set(liveRuns.compactMap(\.photo)).union(liveRuns.map { $0.id.uuidString + ".jpg" })
         // A removed run's photo by its name — and by its id, in case the name never reached this device.
         let removed = data.runs.filter(\.isRemoved)
-        let gone = Set(removed.compactMap(\.photo)).union(removed.map { $0.id.uuidString + ".jpg" })
+        // By id only for runs removed more than a day ago: a photo added on the other device before it heard of the
+        // removal may still win the merge and bring the run back (re-review).
+        let dayAgo = Date().addingTimeInterval(-86_400)
+        let gone = Set(removed.compactMap(\.photo)).union(removed.filter { ($0.removedAt ?? $0.changedAt) < dayAgo }.map { $0.id.uuidString + ".jpg" })
             .subtracting(live).filter(Store.safePhotoName)
         let folder = photosFolder
         if !gone.isEmpty {
-            Task.detached(priority: .utility) { for name in gone { _ = Store.deletePhoto(at: folder.appendingPathComponent(name)) } }
+            Task.detached(priority: .utility) {
+                let fm = FileManager.default
+                for name in gone {
+                    let url = folder.appendingPathComponent(name)
+                    // Only where there is a file (or iCloud's stand-in for it): no coordinated work for nothing.
+                    guard fm.fileExists(atPath: url.path) || fm.fileExists(atPath: folder.appendingPathComponent("." + name + ".icloud").path) else { continue }
+                    _ = Store.deletePhoto(at: url)
+                }
+            }
         }
         return true
     }
@@ -782,18 +793,22 @@ extension Store {
     /// move into the iCloud Photos folder (coordinated, off the main thread). A file whose name is already there
     /// is never overwritten — it stays where it was.
     func movePhotosIntoCloud() {
-        guard inCloud, !isTestRun else { return }
+        // Never after a change of iCloud account (what was here belongs to the other account), only once the shared
+        // file is read, and only the photos a live run of this data points to (re-review).
+        guard inCloud, !isTestRun, !accountChanged, fileState == .ready, !needsUpdate else { return }
         let from = localCopyFolder.appendingPathComponent("Photos")
         let to = photosFolder
         guard from.standardizedFileURL != to.standardizedFileURL else { return }
-        Task.detached(priority: .utility) { Store.movePhotos(from: from, to: to) }
+        let wanted = Set(data.runs.filter { !$0.isRemoved }.compactMap(\.photo))
+        guard !wanted.isEmpty else { return }
+        Task.detached(priority: .utility) { Store.movePhotos(from: from, to: to, only: wanted) }
     }
 
-    nonisolated static func movePhotos(from: URL, to: URL) {
+    nonisolated static func movePhotos(from: URL, to: URL, only wanted: Set<String>) {
         let fm = FileManager.default
         guard let names = try? fm.contentsOfDirectory(atPath: from.path), names.contains(where: safePhotoName) else { return }
         do { try fm.createDirectory(at: to, withIntermediateDirectories: true) } catch { return }
-        for name in names where safePhotoName(name) {
+        for name in names where safePhotoName(name) && wanted.contains(name) {
             let src = from.appendingPathComponent(name), dst = to.appendingPathComponent(name)
             let standIn = to.appendingPathComponent("." + name + ".icloud")
             var err: NSError?

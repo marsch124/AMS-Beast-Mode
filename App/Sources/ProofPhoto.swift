@@ -66,9 +66,9 @@ enum ProofPhotoTidy {
     private static var done = false
     static func runOnceWhenLoaded() async {
         // 0.7 review: photos kept while iCloud was off join the iCloud Photos folder.
-        if !done { AppHandles.store?.movePhotosIntoCloud() }
         for _ in 0..<150 where !done {
-            if let store = AppHandles.store, store.tidyPhotos() { done = true; return }
+            // The move waits for the shared file too (it decides which photos belong to this data).
+            if let store = AppHandles.store, store.tidyPhotos() { store.movePhotosIntoCloud(); done = true; return }
             try? await Task.sleep(nanoseconds: 2_000_000_000)
         }
     }
@@ -142,8 +142,10 @@ struct ProofPhotoBlock: View {
             guard case .waiting = f else { found = f; return }
             if Date().timeIntervalSince(began) > 60,
                await Task.detached(priority: .utility, operation: { !ProofPicture.isDownloading(url) }).value {
+                // Re-review: keep looking, slowly — it may still arrive (the other device uploading, internet back).
                 found = .missing
-                return
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                continue
             }
             found = f
             try? await Task.sleep(nanoseconds: 3_000_000_000)

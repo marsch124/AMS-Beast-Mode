@@ -33,9 +33,9 @@ final class RunCenter: ObservableObject {
     func start(_ list: BeastList) {
         guard !list.tasks.isEmpty else { store.say("Add a task first."); return }
         if let r = run, !r.isFinished { store.say("\(r.listName) is still running."); showing = true; return }
+        SoundDesk.shared.wake()   // 0.7 review: a call's lost "it is over" must not keep the new run silent (before the run, so the loop starts once)
         run = ActiveRun(list: list, now: Date())
         showing = true
-        SoundDesk.shared.wake()   // 0.7 review: a call's lost "it is over" must not keep the new run silent
         changed()
         Shout.shared.taskStarted(run?.current?.name ?? "")
         if let r = run { RunListeners.all.forEach { $0.runStarted(r) } }

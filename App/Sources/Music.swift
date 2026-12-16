@@ -16,6 +16,8 @@ final class Music: RunListener {
     private var currentRun: UUID?
     private var owned: UUID?
     private var wasPaused = false
+    /// A run restored after a relaunch: its music is paused with it, but never started again by Resume (it may never have played).
+    private var pauseOnly = false
 
     func runStarted(_ run: ActiveRun) {
         currentRun = run.id
@@ -54,12 +56,13 @@ final class Music: RunListener {
         guard !name.isEmpty else { owned = nil; return }
         owned = run.id
         wasPaused = run.isPaused
+        pauseOnly = true
     }
 
     func runChanged(_ run: ActiveRun) {
         guard owned == run.id, run.isPaused != wasPaused else { return }   // +1 min changes nothing here
         wasPaused = run.isPaused
-        if run.isPaused { MusicBox.pause() } else { MusicBox.resume() }
+        if run.isPaused { MusicBox.pause() } else if !pauseOnly { MusicBox.resume() }
     }
 
     func runEnded(_ record: RunRecord, completed: Bool) {

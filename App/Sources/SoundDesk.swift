@@ -95,7 +95,13 @@ final class SoundDesk {
     func wake() {
         #if os(iOS)
         guard !Prefs.quiet else { return }
-        if interrupted { interruption(began: false) } else { apply() }
+        if interrupted {
+            // Re-review: a call may still be going on. Only when the session can be switched on is it really over.
+            guard (try? AVAudioSession.sharedInstance().setActive(true)) != nil else { return }
+            interruption(began: false)
+        } else if loop || mic || voice {
+            apply()   // nothing of the desk's own on: leave the session alone (Talk it in may hold it)
+        }
         #endif
     }
 

@@ -10,14 +10,19 @@ import UIKit
 enum GuideCircles {
     typealias Spot = (n: Int, x: Double, y: Double)
     /// The circles on each picture: [picture name: [(number, x 0…1, y 0…1)]], x from the left, y from the top.
-    /// Empty until the pictures exist; fill it in then. The numbers match the numbered lines of the part, in order.
-    /// Pictures: guide-lists, guide-list, guide-list-2, guide-run, guide-summary.
+    /// The numbers match the numbered lines of the part, in order.
+    /// Pictures: guide-lists, guide-list, guide-list-2, guide-run, guide-summary, guide-chooser, guide-while, guide-proof, guide-send, guide-shouts.
     static let table: [String: [Spot]] = [
-        "guide-lists": [(1, 0.62, 0.17), (2, 0.70, 0.105), (3, 0.60, 0.27), (4, 0.80, 0.365), (5, 0.62, 0.45), (6, 0.80, 0.955)],
-        "guide-list": [(1, 0.75, 0.15), (2, 0.60, 0.92), (3, 0.64, 0.40), (4, 0.05, 0.75), (5, 0.78, 0.04)],
-        "guide-list-2": [(1, 0.62, 0.07), (2, 0.45, 0.34), (3, 0.50, 0.64), (4, 0.975, 0.465), (5, 0.72, 0.85), (6, 0.72, 0.97)],
-        "guide-run": [(1, 0.93, 0.315), (2, 0.88, 0.75), (3, 0.50, 0.835), (4, 0.86, 0.835), (5, 0.86, 0.953), (6, 0.76, 0.024)],
-        "guide-summary": [(1, 0.50, 0.337), (2, 0.55, 0.505), (3, 0.85, 0.895)],
+        "guide-lists": [(1, 0.620, 0.105), (2, 0.825, 0.861), (3, 0.650, 0.221), (4, 0.912, 0.100), (5, 0.650, 0.356), (6, 0.780, 0.935)],
+        "guide-list": [(1, 0.825, 0.130), (2, 0.900, 0.936), (3, 0.725, 0.371), (4, 0.035, 0.686), (5, 0.725, 0.762), (6, 0.625, 0.450), (7, 0.775, 0.031)],
+        "guide-list-2": [(1, 0.725, 0.068), (2, 0.525, 0.300), (3, 0.250, 0.551), (4, 0.930, 0.403), (5, 0.750, 0.727), (6, 0.750, 0.854)],
+        "guide-while": [(1, 0.650, 0.147), (3, 0.650, 0.305), (4, 0.600, 0.441)],
+        "guide-run": [(1, 0.750, 0.521), (2, 0.875, 0.651), (3, 0.875, 0.776), (4, 0.950, 0.836), (5, 0.708, 0.836), (7, 0.263, 0.836), (8, 0.825, 0.955)],
+        "guide-summary": [(1, 0.950, 0.402), (2, 0.600, 0.633)],
+        "guide-proof": [(2, 0.925, 0.098), (3, 0.500, 0.892)],
+        "guide-chooser": [(1, 0.838, 0.196), (2, 0.838, 0.372), (3, 0.838, 0.548), (4, 0.838, 0.724), (5, 0.838, 0.899)],
+        "guide-send": [(2, 0.863, 0.643), (3, 0.900, 0.892)],
+        "guide-shouts": [(1, 0.850, 0.861), (2, 0.875, 0.951)],
     ]
 }
 

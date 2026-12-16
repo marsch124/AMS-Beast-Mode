@@ -88,6 +88,7 @@ struct PaperPhotoView: View {
             }
         }
         #endif
+        .onAppear { life.gone = false }
         .onDisappear { life.gone = true }
     }
 

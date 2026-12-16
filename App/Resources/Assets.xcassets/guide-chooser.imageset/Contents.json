@@ -1,0 +1,22 @@
+{
+ "images": [
+  {
+   "filename": "guide-chooser.jpg",
+   "idiom": "universal"
+  },
+  {
+   "filename": "guide-chooser-night.jpg",
+   "idiom": "universal",
+   "appearances": [
+    {
+     "appearance": "luminosity",
+     "value": "dark"
+    }
+   ]
+  }
+ ],
+ "info": {
+  "author": "xcode",
+  "version": 1
+ }
+}
