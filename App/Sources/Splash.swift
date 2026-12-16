@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The wild opening screen: a fur mane drops in, the horns rise, the beast stomps, three claws cut across.
-/// About a second and a half, then the lists. A tap ends it at once.
+/// It stays until a tap or a click (the owner's pick, 16 Dec 2026); on the Mac also Return, Space or Escape.
 struct Splash: View {
     let done: () -> Void
     @State private var step = 0
@@ -56,6 +56,8 @@ struct Splash: View {
                             .offset(x: side * 0.34, y: -side * 0.01)
                     }
                     Text("AMS").font(.system(size: 14, weight: .heavy)).kerning(6).foregroundStyle(Color(hex: 0xD9A92F)).opacity(step >= 4 ? 1 : 0)
+                    Text(Self.hint).font(.system(size: 15, weight: .heavy)).kerning(2).foregroundStyle(Look.ivory)
+                        .padding(.top, side * 0.015).opacity(step >= 4 ? 1 : 0).accessibilityIdentifier("splashHint")
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -71,8 +73,17 @@ struct Splash: View {
             }
             .contentShape(Rectangle())
             .onTapGesture { if !holds { done() } }
+            #if os(macOS)
+            .background {
+                Group {
+                    Button("") { done() }.keyboardShortcut(.defaultAction)
+                    Button("") { done() }.keyboardShortcut(.cancelAction)
+                    Button("") { done() }.keyboardShortcut(.space, modifiers: [])
+                }.opacity(0).accessibilityHidden(true)
+            }
+            #endif
         }
-        .accessibilityElement(children: .ignore).accessibilityLabel("AMS Beast Mode").accessibilityIdentifier("splash")
+        .accessibilityElement(children: .ignore).accessibilityLabel("AMS Beast Mode. " + Self.hint.capitalized).accessibilityIdentifier("splash")
         .task { await play() }
     }
 
@@ -94,10 +105,13 @@ struct Splash: View {
             await wait(0.3)
             withAnimation(.easeOut(duration: 0.18)) { step = 4 }
         }
-        guard !holds else { return }
-        try? await Task.sleep(nanoseconds: 900_000_000)
-        done()
     }
+
+    #if os(macOS)
+    static let hint = "CLICK TO START"
+    #else
+    static let hint = "TAP TO START"
+    #endif
 }
 
 /// A band whose lower edge is a row of uneven fur points.

@@ -6,6 +6,13 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.4.1", date: "16 Dec 2026", groups: [
+            WhatsNewGroup(title: "Opening screen", symbol: "flame.fill", lines: [
+                "The opening screen now stays until you tap it. Before, it went away by itself after about two seconds.",
+                "It says so under the title: Tap to start on the iPhone, Click to start on the Mac.",
+                "On the Mac, Return, Space and Escape also go on.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.4", date: "16 Dec 2026", groups: [
             WhatsNewGroup(title: "The front page", symbol: "house.fill", lines: [
                 "The BEAST MODE panel at the top is blue, like the app icon. Before, it was rust red.",

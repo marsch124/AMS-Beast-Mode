@@ -16,7 +16,7 @@ Limits (`Limits`, `Model.swift`): lists 7, tasks per list 7, minutes per task at
 - Compact: 8 pt at the page and card edges, 4 to 6 pt between things. Apple text styles, heavy compressed letters (`Look.heavy`) for titles and the clock.
 - Buttons are full colour on a darker edge (`SlabButton`); pressing pushes the block down onto the edge. Never grey. On the Mac a button shows its key inside itself (`KeyHint`).
 - Every page where something is changed has Cancel and Save (or Done); Escape is Cancel on the Mac.
-- Wild opening screen (`Splash`): a fur mane drops in, the horns rise, the beast stomps, three claws cut across; about 1.5 seconds; a tap ends it at once; reduced motion is respected. Not shown in test runs unless `-splash`.
+- Wild opening screen (`Splash`): a fur mane drops in, the horns rise, the beast stomps, three claws cut across; the moves take about 1.5 seconds; since 0.4.1 it then STAYS until a tap or click (Mac also Return, Space, Escape), with the words "TAP TO START" / "CLICK TO START" under AMS; a tap during the moves also goes on; reduced motion is respected. Not shown in test runs unless `-splash`.
 
 ### 2.1 Colours (`Shared/Paint.swift`)
 
