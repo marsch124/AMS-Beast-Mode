@@ -65,6 +65,7 @@ struct ListEditor: View {
         VStack(alignment: .leading, spacing: 6) {
             TextField("Morning attack", text: $draft.name)
                 .font(Look.heavy(28)).foregroundStyle(Look.rust).textFieldStyle(.plain)
+                .frame(minHeight: 36)   // the Mac field sometimes measured itself half as tall and cut the name
                 .accessibilityIdentifier("listName")
             HStack(spacing: 6) {
                 ForEach(Paint.all) { p in
@@ -110,12 +111,12 @@ struct ListEditor: View {
             Image(systemName: "line.3.horizontal").font(.system(size: 16, weight: .bold)).foregroundStyle(Look.soft).frame(width: 18, height: 34)
                 .contentShape(Rectangle()).accessibilityLabel("Drag to move")
             Text("\(i + 1)").font(Look.heavy(20)).foregroundStyle(p.ink).frame(width: 30, height: 34).background(p.fill, in: RoundedRectangle(cornerRadius: 7))
-            TextField("Task", text: $draft.tasks[i].name).textFieldStyle(.plain).font(.body.weight(.semibold)).foregroundStyle(Look.text)
+            TextField("Task", text: taskValue(task.id, \.name, "")).textFieldStyle(.plain).font(.body.weight(.semibold)).foregroundStyle(Look.text)
                 .focused($focus, equals: task.id).submitLabel(.next)
                 .onSubmit { if i + 1 < draft.tasks.count { focus = draft.tasks[i + 1].id } }
                 .accessibilityIdentifier("taskName-\(i)")
             Menu {
-                Picker("Minutes", selection: $draft.tasks[i].minutes) {
+                Picker("Minutes", selection: taskValue(task.id, \.minutes, task.minutes)) {
                     ForEach(Self.minuteChoices, id: \.self) { m in Text("\(m) min").tag(m) }
                 }.pickerStyle(.inline)
             } label: {
@@ -131,6 +132,12 @@ struct ListEditor: View {
         }
         .padding(.horizontal, 4).padding(.vertical, 2)
         .background(Look.field, in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    /// A task's value found by the task's id, never by its place: a row that was just removed must not be read.
+    private func taskValue<V>(_ id: UUID, _ path: WritableKeyPath<BeastTask, V>, _ gone: V) -> Binding<V> {
+        Binding(get: { draft.tasks.first { $0.id == id }?[keyPath: path] ?? gone },
+                set: { v in if let i = draft.tasks.firstIndex(where: { $0.id == id }) { draft.tasks[i][keyPath: path] = v } })
     }
 
     private var hasTime: Binding<Bool> {
@@ -263,10 +270,17 @@ struct ListEditor: View {
             }
         }
         if list.startMinute == nil { list.inCalendar = false; list.day = nil }
-        problem = nil
         draft = list
-        store.save(list)
-        if list.reminders, list.startMinute != nil { Task { _ = await Reminders.shared.ask(); runs.replan() } }
+        guard store.save(list) else { problem = "7 of 7 lists. Remove one to add another."; return false }
+        problem = nil
+        if list.reminders, list.startMinute != nil {
+            let store = store, runs = runs
+            Task { @MainActor in
+                let allowed = await Reminders.shared.ask()
+                if !allowed, !store.isTestRun { store.say("Reminders are not allowed for Beast Mode, so this list cannot call you. Allow them in the system's Settings.") }
+                runs.replan()
+            }
+        }
         syncCalendar(list)
         return true
     }
@@ -298,7 +312,7 @@ struct ListEditor: View {
         var copy = draft
         copy.id = UUID(); copy.name += " 2"; copy.calendarEventID = nil; copy.inCalendar = false
         copy.tasks = copy.tasks.map { BeastTask(name: $0.name, minutes: $0.minutes) }
-        store.save(copy)
+        guard store.save(copy) else { return }
         store.say("Duplicated as \(copy.name).")
         dismiss()
     }
@@ -307,7 +321,21 @@ struct ListEditor: View {
         let list = draft
         let store = store
         store.remove(list)
-        store.say("\(list.name) removed.") { store.save(list) }
+        store.say("\(list.name) removed.") {
+            // Undo: the calendar event went with the list, so the list comes back without it and gets a new one.
+            var back = list
+            back.calendarEventID = nil
+            guard store.save(back), back.inCalendar else { return }
+            Task { @MainActor in
+                let result = await CalendarSync.apply(back)
+                if var now = store.lists.first(where: { $0.id == back.id }) {
+                    now.calendarEventID = result.eventID
+                    if result.eventID == nil { now.inCalendar = false }
+                    store.save(now)
+                }
+                if let p = result.problem { store.say(p) }
+            }
+        }
         if list.calendarEventID != nil { Task { @MainActor in if let p = await CalendarSync.remove(list) { store.say(p) } } }
         dismiss()
     }

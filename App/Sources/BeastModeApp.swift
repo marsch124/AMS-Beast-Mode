@@ -98,5 +98,7 @@ struct RootView: View {
             if let id = note.object as? UUID, let list = store.lists.first(where: { $0.id == id }) { runs.finished = nil; runs.start(list) }
         }
         .onReceive(NotificationCenter.default.publisher(for: .beastOpenRun)) { _ in if runs.run != nil { runs.showing = true } }
+        // A reminder tapped while the app was closed: now the screens can hear it.
+        .onAppear { Reminders.shared.screenIsReady() }
     }
 }

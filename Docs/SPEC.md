@@ -38,15 +38,15 @@ The other colours (`Look`; day / night):
 |---|---|---|---|
 | page | FFFFFF | 121214 | the page: white by day, dark grey by night (owner, 16 Dec 2026: no brownish backgrounds) |
 | card | F0F0F3 | 232326 | a card |
-| field | E6D9BC | 3A281C | a field inside a card |
-| text | 1A120C | F6EFDC | words |
-| soft | 4A3020 | E8DCC0 | quiet words |
+| field | E1E1E6 | 34343A | a field inside a card |
+| text | 111113 | FFFFFF | words |
+| soft | 4A4A50 | C8C8CE | quiet words |
 | rust | A8321E | E0604A | titles, Cancel, Save |
 | orange | D0621F | E8782E | the Tasks heading, start time |
 | moss | 4F6B2C | 8DA85A | done, repeat, "Add task" |
 | ochre | A67C12 | D9A92F | reminders, next start |
 | maroon | 6E1B1B | A63A3A | cross, remove, End |
-| fur | 4A3020 | 4A3020 | drag grip, gear, dim blocks (at 45 percent) |
+| fur | 5C5C62 | 5C5C62 | drag grip, gear, dim blocks (at 45 percent) |
 | ivory | F6EFDC | F6EFDC | words on dark blocks |
 | soot | 1A120C | 1A120C | words on light blocks |
 | over | B3261E | FF6B5A | over its time (one signal colour) |
@@ -239,3 +239,12 @@ No widget other than the Lock Screen clock. No import. The Lock Screen clock is 
 - Plum (`Look.skipped`, B 6B3A6E by day, A974AD by night) means only "skipped".
 - A tap on the reminder at start time ("Tap to start.") starts that list at once; if another Beast Mode is running, that one is shown. A tap on "in 10 minutes" opens the list.
 - A task takes at most 120 minutes (the longest choice in the editor; `Limits.maxMinutes`).
+
+### Added after the second review (16 Dec 2026)
+- 7 lists is a rule of the store itself (`Store.save`): a new list, a duplicate or an Undo of a removal is refused with "7 of 7 lists. Remove one to add another." when 7 are there, also when another device added one meanwhile.
+- Reminders are planned further ahead the fewer lists remind: 60 divided by twice the number of reminding lists, at least 4 starts each (1 list: 30 starts, 7 lists: 4).
+- A reminder tapped while the app is closed is kept until the first screen is up, then acted on ("Tap to start" starts the list).
+- Saving a list with Reminders on while reminders are not allowed says so in a message.
+- Undo of "Remove list" brings the list back without its old calendar event and makes a new one when "Show in Calendar" is on.
+- Command N and a tapped "in 10 minutes" reminder do nothing while a list is open for editing.
+- Known, left as it is in 0.1: the shared file is read and written on the main thread (as in AMS Dive Log); the 7-list rule is not enforced when two devices merge; a calendar event in a calendar that is not in iCloud is doubled by a second device.

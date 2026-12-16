@@ -60,10 +60,11 @@ struct ListsPage: View {
             default: break
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .beastNewList)) { _ in newList() }
+        // Never while a list is open: that would throw away what is being typed.
+        .onReceive(NotificationCenter.default.publisher(for: .beastNewList)) { _ in if editing == nil { newList() } }
         .onReceive(NotificationCenter.default.publisher(for: .beastShowSettings)) { _ in showSettings = true }
         .onReceive(NotificationCenter.default.publisher(for: .beastOpenList)) { note in
-            if let id = note.object as? UUID, let list = store.lists.first(where: { $0.id == id }) { editing = list }
+            if editing == nil, let id = note.object as? UUID, let list = store.lists.first(where: { $0.id == id }) { editing = list }
         }
     }
 

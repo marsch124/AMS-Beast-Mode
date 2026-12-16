@@ -18,7 +18,22 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
     private var underTest: Bool { ProcessInfo.processInfo.arguments.contains("-uiTesting") }
     /// iOS keeps at most 64 waiting; stay well under it.
     private static let most = 60
-    private static let startsPerList = 4
+    /// The fewer lists remind, the further ahead each is planned (1 list: 30 starts, 7 lists: 4 each).
+    private static func startsPerList(_ lists: Int) -> Int { max(4, most / (2 * max(1, lists))) }
+    /// A reminder tapped while the app was closed waits here until the first screen is up.
+    private var waiting: (name: Notification.Name, object: UUID?)?
+    private var screenReady = false
+
+    /// The first screen is up: hand over the tap that opened the app, if there was one.
+    func screenIsReady() {
+        screenReady = true
+        guard let w = waiting else { return }
+        waiting = nil
+        DispatchQueue.main.async { NotificationCenter.default.post(name: w.name, object: w.object) }
+    }
+    private func tell(_ name: Notification.Name, _ object: UUID?) {
+        if screenReady { NotificationCenter.default.post(name: name, object: object) } else { waiting = (name, object) }
+    }
 
     /// Call at launch, so taps on reminders reach the app.
     func start() {
@@ -40,10 +55,12 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
         let c = Schedule.calendar()
         var planned: [(at: Date, request: UNNotificationRequest)] = []
 
-        for list in lists where list.reminders && !list.isRemoved && list.startMinute != nil {
+        let reminding = lists.filter { $0.reminders && !$0.isRemoved && $0.startMinute != nil }
+        let starts = Self.startsPerList(reminding.count)
+        for list in reminding {
             let name = list.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "List" : list.name
             let n = list.tasks.count
-            for start in Schedule.comingStarts(list, after: now, count: Self.startsPerList, c) {
+            for start in Schedule.comingStarts(list, after: now, count: starts, c) {
                 let stamp = Int(start.timeIntervalSince1970)
                 let before = start.addingTimeInterval(-600)
                 if before > now {
@@ -106,8 +123,8 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
         let isRun = info["run"] as? Bool == true
         let isStart = info["start"] as? Bool == true
         DispatchQueue.main.async {
-            if isRun { NotificationCenter.default.post(name: .beastOpenRun, object: nil) }
-            else if let listID { NotificationCenter.default.post(name: isStart ? .beastStartList : .beastOpenList, object: listID) }
+            if isRun { self.tell(.beastOpenRun, nil) }
+            else if let listID { self.tell(isStart ? .beastStartList : .beastOpenList, listID) }
         }
         completionHandler()
     }

@@ -549,10 +549,16 @@ final class Store: ObservableObject {
 
     /// Saves a list, new or changed (found by its id). A new list goes last. A removed list handed in with
     /// `removedAt = nil` is back — that is what Undo does.
-    func save(_ list: BeastList) {
+    /// False when it was not saved: 7 lists are there already (also when another device added one meanwhile).
+    @discardableResult
+    func save(_ list: BeastList) -> Bool {
         var l = list
+        let isThere = data.lists.contains { $0.id == l.id && !$0.isRemoved }
+        if !isThere, !l.isRemoved, data.lists.filter({ !$0.isRemoved }).count >= Limits.maxLists {
+            say("7 of 7 lists. Remove one to add another."); return false
+        }
         if !data.lists.contains(where: { $0.id == l.id }) { l.order = (data.lists.filter { !$0.isRemoved }.map(\.order).max() ?? -1) + 1 }
-        put(l, in: \.lists)
+        return put(l, in: \.lists)
     }
     /// Removes a list with a tombstone, so the removal reaches the other devices too. Its finished Beast Modes stay.
     func remove(_ list: BeastList) { remove(list.id, in: \.lists) }
