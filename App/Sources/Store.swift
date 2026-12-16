@@ -704,6 +704,118 @@ final class Store: ObservableObject {
     func hideToast() { toastWork?.cancel(); withAnimation { toast = nil } }
 }
 
+// MARK: - 0.7: the proof photo of a finished Beast Mode
+// One JPEG per run in `<home>/Photos/<run id>.jpg` (in iCloud when the store is). The run keeps only the file's
+// name. Photos are never in the safety copies (those are the JSON file only) and never in the change log.
+extension Store {
+    /// The folder of the proof photos.
+    var photosFolder: URL { home.appendingPathComponent("Photos") }
+
+    /// Only a plain file name in the Photos folder — never a path that could point elsewhere.
+    nonisolated static func safePhotoName(_ name: String) -> Bool {
+        !name.isEmpty && !name.hasPrefix(".") && !name.contains("/") && !name.contains("\\") && name.hasSuffix(".jpg")
+    }
+
+    /// Where the run's photo lives; nil when it has none.
+    func photoURL(for run: RunRecord) -> URL? {
+        guard let name = run.photo, Store.safePhotoName(name) else { return nil }
+        return photosFolder.appendingPathComponent(name)
+    }
+
+    /// Saves a changed finished Beast Mode the way `add` does: stamped, logged, merged and saved.
+    func update(_ run: RunRecord) { put(run, in: \.runs) }
+
+    /// Writes the photo (already made small) and then saves the run with its name and a new stamp, so the other
+    /// device learns of it. On failure: one plain sentence, and nothing changes.
+    @discardableResult
+    func setPhoto(_ jpeg: Data, for runID: UUID) async -> Bool {
+        guard !needsUpdate else { say("Update this device first."); return false }
+        guard data.run(runID) != nil else { say("The photo could not be kept."); return false }
+        let name = runID.uuidString + ".jpg"
+        let folder = photosFolder
+        let ok = await Task.detached(priority: .userInitiated) { Store.writePhoto(jpeg, named: name, in: folder) }.value
+        guard ok, var now = data.run(runID) else { say("The photo could not be kept."); return false }
+        now.photo = name
+        update(now)
+        return true
+    }
+
+    /// Takes the photo away from the run. `removed` = it is gone; `bytes` = what it was (for Undo), when it could be read.
+    func removePhoto(for runID: UUID) async -> (removed: Bool, bytes: Data?) {
+        guard !needsUpdate else { say("Update this device first."); return (false, nil) }
+        guard let run = data.run(runID), let url = photoURL(for: run) else { return (false, nil) }
+        let bytes = await Task.detached(priority: .userInitiated) { Store.readPhoto(at: url) }.value
+        let gone = await Task.detached(priority: .userInitiated) { Store.deletePhoto(at: url) }.value
+        guard gone, var now = data.run(runID) else { say("The photo could not be removed."); return (false, nil) }
+        now.photo = nil
+        update(now)
+        return (true, bytes)
+    }
+
+    /// Removes the photo file of a run that was removed from the log (the run's tombstone keeps the name).
+    func removePhotoFile(of run: RunRecord) {
+        guard let url = photoURL(for: run) else { return }
+        Task.detached(priority: .utility) { _ = Store.deletePhoto(at: url) }
+    }
+
+    /// Clears the files of removed runs — never one that a live run points to. Only once the shared file is read.
+    func tidyPhotos() -> Bool {
+        guard fileState == .ready, !needsUpdate else { return false }
+        let live = Set(data.runs.filter { !$0.isRemoved }.compactMap(\.photo))
+        let gone = Set(data.runs.filter(\.isRemoved).compactMap(\.photo)).subtracting(live).filter(Store.safePhotoName)
+        let folder = photosFolder
+        if !gone.isEmpty {
+            Task.detached(priority: .utility) { for name in gone { _ = Store.deletePhoto(at: folder.appendingPathComponent(name)) } }
+        }
+        return true
+    }
+
+    // Off the main thread, coordinated (another device's iCloud may be writing the same folder).
+
+    nonisolated static func writePhoto(_ bytes: Data, named name: String, in folder: URL) -> Bool {
+        guard safePhotoName(name), !bytes.isEmpty else { return false }
+        let fm = FileManager.default
+        do { try fm.createDirectory(at: folder, withIntermediateDirectories: true) } catch { return false }
+        let url = folder.appendingPathComponent(name)
+        var ok = false
+        var err: NSError?
+        NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &err) { u in
+            ok = (try? bytes.write(to: u, options: [.atomic, .completeFileProtectionUnlessOpen])) != nil
+        }
+        return ok && err == nil
+    }
+
+    /// The file is on this device in its newest version (or not in iCloud at all).
+    nonisolated static func photoIsHere(_ url: URL) -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        let status = (try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?.ubiquitousItemDownloadingStatus
+        return status == nil || status == .current
+    }
+
+    /// Nil when the file is not on this device yet (never waits for iCloud) or cannot be read.
+    nonisolated static func readPhoto(at url: URL) -> Data? {
+        guard photoIsHere(url) else { return nil }
+        var out: Data?
+        var err: NSError?
+        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &err) { u in out = try? Data(contentsOf: u) }
+        return err == nil ? out : nil
+    }
+
+    /// True when the file is gone afterwards (also when it was never there).
+    nonisolated static func deletePhoto(at url: URL) -> Bool {
+        let fm = FileManager.default
+        var ok = false
+        var err: NSError?
+        NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &err) { u in
+            if fm.fileExists(atPath: u.path) { ok = (try? fm.removeItem(at: u)) != nil } else { ok = true }
+        }
+        // Not fetched to this device yet: iCloud shows a stand-in file; removing it removes the photo everywhere.
+        let standIn = url.deletingLastPathComponent().appendingPathComponent("." + url.lastPathComponent + ".icloud")
+        if fm.fileExists(atPath: standIn.path) { try? fm.removeItem(at: standIn) }
+        return ok && err == nil
+    }
+}
+
 struct Toast: Equatable, Identifiable {
     let id = UUID()
     let text: String
