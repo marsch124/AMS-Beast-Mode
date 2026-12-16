@@ -11,6 +11,9 @@ enum WhatsNewList {
                 "The total time of a list stands big at the top right, as only the number, such as 15 min. Before, it read Total 15 min in small letters.",
                 "The panel with the list's name takes the colour you pick for the list. Before, it was grey with a rust name.",
             ]),
+            WhatsNewGroup(title: "App icon", symbol: "app.fill", lines: [
+                "The app icon has more colour: the beast is gold to orange on blue. Before, it was white on rust red.",
+            ]),
             WhatsNewGroup(title: "The front page", symbol: "alarm.fill", lines: [
                 "The top line shows only the day and time, such as Today 12:00, a bit bigger. Before, it also showed the list's name, in capitals.",
             ]),

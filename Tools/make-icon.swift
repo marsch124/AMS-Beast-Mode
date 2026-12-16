@@ -1,7 +1,7 @@
 import AppKit
 import CoreGraphics
 
-// Draws the app icon: the app's own beast head (horns, mane, eyes, fangs) in bone white on calm rust red,
+// Draws the app icon: the app's own beast head (horns, mane, eyes, fangs) in gold to orange on calm blue (0.3; before: bone white on rust red),
 // with a gentle top-to-bottom shade. Hand-drawn here because Apple's licence does not allow SF Symbols in app
 // icons; every icon INSIDE the app is an SF Symbol. Opaque for the iPhone (TestFlight refuses transparency).
 // The same drawing as Shared/BeastMark.swift (a 40 grid).
@@ -32,14 +32,15 @@ func draw(size: Int, tile: CGFloat, rounded: Bool, alpha: Bool) -> CGImage {
     let rect = CGRect(x: inset, y: inset, width: side, height: side)
     ctx.saveGState()
     if rounded { ctx.addPath(CGPath(roundedRect: rect, cornerWidth: side * 0.2237, cornerHeight: side * 0.2237, transform: nil)); ctx.clip() } else { ctx.clip(to: rect) }
-    let shade = CGGradient(colorsSpace: cs, colors: [rgb(0xB83A22), rgb(0x8F2A18)] as CFArray, locations: [0, 1])!
-    ctx.drawLinearGradient(shade, start: CGPoint(x: 0, y: rect.maxY), end: CGPoint(x: 0, y: rect.minY), options: [])
+    let shade = CGGradient(colorsSpace: cs, colors: [rgb(0x30537E), rgb(0x22405F)] as CFArray, locations: [0, 1])!
+    ctx.drawLinearGradient(shade, start: CGPoint(x: rect.minX, y: rect.maxY), end: CGPoint(x: rect.maxX, y: rect.minY), options: [])
     ctx.restoreGState()
     let share: CGFloat = 0.72, s = side * share / 40, off = inset + (side - 40 * s) / 2
     ctx.translateBy(x: off, y: CGFloat(size) - off - side * 0.01)   // flip so the grid reads top-down like an SVG
     ctx.scaleBy(x: s, y: -s)
-    ctx.setFillColor(rgb(0xFBF6E8))
-    ctx.addPath(head()); ctx.fillPath(using: .evenOdd)
+    ctx.addPath(head()); ctx.clip(using: .evenOdd)   // the beast itself in colour: gold at the horns to orange at the chin (0.3)
+    let beast = CGGradient(colorsSpace: cs, colors: [rgb(0xF6C23A), rgb(0xF07A2A)] as CFArray, locations: nil)!
+    ctx.drawLinearGradient(beast, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 0, y: 40), options: [])
     return ctx.makeImage()!
 }
 let dir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("App/Resources/Assets.xcassets/AppIcon.appiconset")

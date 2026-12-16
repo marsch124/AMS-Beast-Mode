@@ -12,7 +12,7 @@ Limits (`Limits`, `Model.swift`): lists 7, tasks per list 7, minutes per task at
 
 ## 2. Look
 
-- Earth colours of a barbarian toy, matte, no glow, no teal. Day and night looks (`Color(day:night:)`). Icons are SF Symbols; the app mark is drawn (`BeastMark`) and the app icon is hand-drawn.
+- Earth colours of a barbarian toy, matte, no glow, no teal. Day and night looks (`Color(day:night:)`). Icons are SF Symbols; the app mark is drawn (`BeastMark`) and the app icon is hand-drawn (0.3: a gold-to-orange beast on blue).
 - Compact: 8 pt at the page and card edges, 4 to 6 pt between things. Apple text styles, heavy compressed letters (`Look.heavy`) for titles and the clock.
 - Buttons are full colour on a darker edge (`SlabButton`); pressing pushes the block down onto the edge. Never grey. On the Mac a button shows its key inside itself (`KeyHint`).
 - Every page where something is changed has Cancel and Save (or Done); Escape is Cancel on the Mac.
