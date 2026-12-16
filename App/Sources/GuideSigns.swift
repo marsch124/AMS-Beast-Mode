@@ -72,6 +72,12 @@ struct GuideSigns: View {
                 GuideSign(meaning: "Two arrows forward with Next song: the next song of the music. (One arrow with a bar is Skip: the next task.)") {
                     Image(systemName: "forward.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Paint.of(5).fill)
                 }
+                GuideSign(meaning: "Crossed-out speaker with Music off: the list's Spotify music is off for this run.") {
+                    Image(systemName: "speaker.slash.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Paint.of(3).fill)
+                }
+                GuideSign(meaning: "Single note with Music on: brings that music back.") {
+                    Image(systemName: "music.note").font(.system(size: 20, weight: .bold)).foregroundStyle(Paint.of(5).fill)
+                }
                 GuideSign(meaning: "Microphone line at the bottom of the run screen: the app is listening for Beast, done, Beast, skip and the rest. A crossed-out microphone: the microphone is not allowed.") {
                     Image(systemName: "mic.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Look.soft)
                 }

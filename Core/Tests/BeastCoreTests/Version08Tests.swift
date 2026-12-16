@@ -97,6 +97,13 @@ final class Version08Tests: XCTestCase {
         XCTAssertNil(line(started: false)); XCTAssertNil(line(runPaused: true)); XCTAssertNil(line(spotifyPaused: true))
         XCTAssertNil(line(nil)); XCTAssertNil(line("  "))
         XCTAssertNil(line(context: "spotify:album:" + id))    // other music than the list's playlist
+        // 0.11: Music off for this run — no line, and the list's Pause/Resume leave Spotify alone.
+        XCTAssertNil(NowPlayingRule.line(track: "Iron Morning", artist: "The Invented Band", musicStarted: true, runPaused: false,
+                                         spotifyPaused: false, context: nil, playlist: list, musicOff: true))
+        XCTAssertTrue(MusicOffRule.followsThePause(musicIsOurs: true, musicOff: false))
+        XCTAssertFalse(MusicOffRule.followsThePause(musicIsOurs: true, musicOff: true))
+        XCTAssertFalse(MusicOffRule.followsThePause(musicIsOurs: false, musicOff: false))
+        XCTAssertTrue(MusicOffRule.playsAtOnce(runPaused: false)); XCTAssertFalse(MusicOffRule.playsAtOnce(runPaused: true))
     }
 
     func testArchive() {

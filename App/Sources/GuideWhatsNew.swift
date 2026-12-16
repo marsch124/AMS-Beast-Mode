@@ -6,6 +6,24 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.11", date: "16 Dec 2026", groups: [
+            WhatsNewGroup(title: "Music off", symbol: "speaker.slash.fill", lines: [
+                "New on the run screen: a small button Music off, beside Next song. It pauses Spotify for the rest of this Beast Mode. Before, the only way was to open Spotify, and the next Resume of the list started the music again.",
+                "While the music is off, Pause and Resume of the list leave Spotify alone. The song line and Next song are hidden.",
+                "In their place: the line Music is off for this run, and a button Music on. Music on plays on from where it was.",
+                "Music on while the list is paused only sets the switch back: the line Music starts when the list goes on shows, and the music plays when it does.",
+                "If Spotify could not be paused, the music is not counted as off: the usual trouble line shows instead.",
+                "Mac: the key is O, for off and for on again. It is in the All keys window (⇧⌘?), under In a running Beast Mode.",
+                "It is remembered on this device: if the app is closed in the middle of the run, the music is still off when you come back.",
+                "It counts for this one run. The next Beast Mode starts its music as always. The list itself is not changed.",
+                "Changed: the song now has its own line, and Next song and Music off sit under it, equally wide. Before, Next song sat to the right of the song.",
+                "The file format is unchanged (4): no need to update both devices at the same moment.",
+            ]),
+            WhatsNewGroup(title: "How it works", symbol: "questionmark.circle.fill", lines: [
+                "While it runs: Music off and Music on are added. On the Mac: keys: O is added.",
+                "Signs in this app: the crossed-out speaker (Music off) and the single note (Music on) are new.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.10", date: "16 Dec 2026", groups: [
             WhatsNewGroup(title: "Next song", symbol: "forward.fill", lines: [
                 "New on the run screen: a small button Next song, to the right of the song line. It jumps to the next song of the playlist. Before, you had to open Spotify to change the song.",

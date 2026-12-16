@@ -552,3 +552,32 @@ Before: 0.9 (14). Now 0.10 (15). Two things: a Next song button on the run scree
 - Next song against a real Spotify, iPhone and Mac (the skip itself, the 6-second line, M on the Mac).
 - Known and left (old two-device case): two devices saving the same list in the same moment - the whole record with the newer change wins, the other device's change is in the log only.
 - Run again with a real calendar event and real reminders; two devices: one runs a list again while the other removes or changes it in the same moment (whole-record merge, the newer change wins).
+
+## 0.11 (16 Dec 2026) - file format 4 (unchanged)
+
+Before: 0.10 (15). Now 0.11 (16). One thing: Music off / Music on on the run screen. No stored field is new (the switch is kept on the device only), so the file format stays 4.
+
+### 0.11.1 Music off (`Music.isOff`, `Music.turnOff`, `Music.turnOn`, `MusicOffRule`, `NowPlayingRule.line(musicOff:)`)
+- Layout change: the now-playing line (0.9.1) has its own row; under it two equally wide small buttons: Next song (0.10.1) and Music off (`speaker.slash.fill` + "Music off", ochre, id `musicOff`). Three things did not fit one iPhone row. Music off is there exactly while the song line shows.
+- Music off: the switch is set for this run, the song line goes, and Spotify is paused (the same path as Pause: iPhone over the link, Mac by AppleScript; the same trouble lines if it cannot be paused).
+- While off: the list's Pause and Resume do not touch Spotify (`MusicOffRule.followsThePause`); no song line (`NowPlayingRule.line` gives nil with `musicOff`); the Mac does not ask for the song; "The playlist has ended." and "Spotify did not play on." are not raised. End does not touch Spotify then (see below).
+- In place of the song row: speaker crossed out + "Music is off for this run" (soft, id `musicIsOff`) and a small blue button Music on (single note `music.note` + "Music on", id `musicOn`). A trouble line still comes first.
+- Music on: the switch is cleared; if the list is not paused Spotify plays on from where it was (`resume`, as after a Pause: iPhone wakes Spotify with the app in front if the link is gone); if the list is paused, the music plays when the list goes on (`MusicOffRule.playsAtOnce`). "Play music" on a trouble line also clears the switch.
+- If the pause behind Music off fails (any trouble line for this run while the switch is on), the switch is cleared (the music is not counted as off) and the trouble line shows as usual. Music off also drops a start that is still being asked.
+- Music on while the list is paused: a quiet line with the single note, "Music starts when the list goes on." (id `musicWaits`), until the list is paused/resumed, ended or another run starts.
+- At the end of a run whose music is off, Spotify is not paused again (it is paused already; other music he started by hand is left alone).
+- Mac key: O (no modifier) for both buttons - only one of them is on screen at a time - shown on the buttons and in All keys: "Music off, or on again (Spotify, this run)". O was free: the run screen uses Return, 1, P, S, N, E, M and Esc.
+- Remembered across a relaunch: the run's id is kept on the device (`musicOffForRun`), set when switched off, removed when switched on, at the start of any run and at the end. A restored run whose music had really started (0.8.4) and whose id matches is off again; Music on is offered.
+- It counts for one run on one device. Nothing of the list changes; the next run starts its music as always.
+- Pictures and tests (`Prefs.quiet`): with `-nowPlaying` the buttons show; Music off and Music on only flip the switch, Spotify is never touched.
+
+### 0.11.2 Tests
+- BeastCore `testNowPlayingLine` extended: no song line while the music is off; the list's Pause/Resume follow only when the music is the app's and not off; Music on plays at once only when the list is not paused.
+- No new screen test (no new screen); the ids are `musicOff`, `musicIsOff`, `musicOn`.
+
+### 0.11.3 Signs added, pictures
+- Crossed-out speaker + "Music off": the list's Spotify music is off for this run. Single note + "Music on": brings it back.
+- No guide picture was retaken: `guide-run` shows a run without music.
+
+### 0.11.4 Left open on purpose (not tried on a real device)
+- Music off / on against a real Spotify on iPhone and Mac; off, then the app closed and opened again mid-run; music started by hand in Spotify while it is off here (the app leaves it alone and shows no song line).

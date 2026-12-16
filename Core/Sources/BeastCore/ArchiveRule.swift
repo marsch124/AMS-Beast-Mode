@@ -26,15 +26,26 @@ public enum ArchiveRule {
     }
 }
 
+/// 0.11: "Music off" on the run screen switches this run's Spotify music off until "Music on" (or the end).
+public enum MusicOffRule {
+    /// May the app touch Spotify's play/pause when the LIST is paused or goes on? Only when this run's music
+    /// is the app's (it asked for it or it really started) and it was not switched off for this run.
+    public static func followsThePause(musicIsOurs: Bool, musicOff: Bool) -> Bool { musicIsOurs && !musicOff }
+    /// The "Music off" button is offered exactly while the song line shows; "Music on" while it is off.
+    /// Music on while the list is paused only un-sets the switch: the music starts when the list goes on.
+    public static func playsAtOnce(runPaused: Bool) -> Bool { !runPaused }
+}
+
 /// 0.9: the "now playing" line of the run screen — when it shows, and what it says.
 public enum NowPlayingRule {
     /// "song · artist" (only the song without an artist), or nil = no line. It shows only while THIS run's
     /// Spotify music plays: the run's music really started, the run is not paused, Spotify is not paused, there is
     /// a song — and, where Spotify tells which playlist it plays (`context`; nil = not told), it is the list's own.
+    /// 0.11: never while the music was switched off for this run (`musicOff`).
     public static func line(track: String?, artist: String?, musicStarted: Bool, runPaused: Bool, spotifyPaused: Bool,
-                            context: String?, playlist: String) -> String? {
+                            context: String?, playlist: String, musicOff: Bool = false) -> String? {
         let name = ListDraft.tidy(track ?? "")
-        guard musicStarted, !runPaused, !spotifyPaused, !name.isEmpty, context == nil || context == playlist else { return nil }
+        guard !musicOff, musicStarted, !runPaused, !spotifyPaused, !name.isEmpty, context == nil || context == playlist else { return nil }
         let by = ListDraft.tidy(artist ?? "")
         return by.isEmpty ? name : "\(name) · \(by)"
     }

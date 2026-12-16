@@ -23,6 +23,7 @@ enum AllKeysList {
                 KeysRow(id: "runMinute", symbol: "plus", title: "One more minute", key: "1"),
                 KeysRow(id: "runParagon", symbol: "tray.and.arrow.down.fill", title: "Write a note to PARAGON", key: "N"),
                 KeysRow(id: "runSkip", symbol: "forward.end.fill", title: "Skip the task", key: "S"),
+                KeysRow(id: "runMusicOff", symbol: "speaker.slash.fill", title: "Music off, or on again (Spotify, this run)", key: "O"),
                 KeysRow(id: "runNextSong", symbol: "forward.fill", title: "Next song (while the song line shows)", key: "M"),
             ]),
             KeysGroup(title: "When it is over", rows: [

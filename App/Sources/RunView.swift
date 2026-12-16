@@ -145,17 +145,38 @@ struct RunView: View {
                         .accessibilityIdentifier("runMusicRetry")
                 }
             }.beastCard(pad: 8)
+        } else if music.isOff {
+            // 0.11: the music was switched off for this run: one quiet line, and the way back.
+            HStack(spacing: 8) {
+                Label("Music is off for this run", systemImage: "speaker.slash.fill").font(.footnote.weight(.semibold)).foregroundStyle(Look.soft)
+                    .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("musicIsOff")
+                Button { music.turnOn() } label: { HStack(spacing: 5) { Image(systemName: "music.note"); Text("Music on"); KeyHint(key: "O") } }
+                    .buttonStyle(SlabButton(Paint.of(5), size: 15, height: 30)).fixedSize()
+                    .keyboardShortcut("o", modifiers: []).accessibilityIdentifier("musicOn")
+            }.padding(.leading, 8)
+        } else if music.waitsForList {
+            // Music on was pressed while the list is paused.
+            Label("Music starts when the list goes on.", systemImage: "music.note").font(.footnote.weight(.semibold)).foregroundStyle(Look.soft)
+                .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 8)
+                .accessibilityIdentifier("musicWaits")
         } else if let song = music.nowPlaying {
             // 0.9: what this run's Spotify music plays now — quiet and small; an error line always comes first.
             // 0.10: beside it a small Next song button (M on the Mac) — there only while the line is.
-            HStack(spacing: 8) {
+            // 0.11: and Music off (O) beside Next song. Three things do not fit one iPhone row, so the song has
+            // its own line and the two buttons, equally wide, sit under it.
+            VStack(alignment: .leading, spacing: 4) {
                 Label(song, systemImage: "headphones").font(.footnote.weight(.semibold)).foregroundStyle(Look.soft)
-                    .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
+                    .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 8)
                     .accessibilityLabel("Now playing: \(song)").accessibilityIdentifier("nowPlaying")
-                Button { music.nextSong() } label: { HStack(spacing: 5) { Image(systemName: "forward.fill"); Text("Next song"); KeyHint(key: "M") } }
-                    .buttonStyle(SlabButton(Paint.of(5), size: 15, height: 30)).fixedSize()
-                    .keyboardShortcut("m", modifiers: []).accessibilityIdentifier("nextSong")
-            }.padding(.leading, 8)
+                HStack(spacing: 6) {
+                    Button { music.nextSong() } label: { HStack(spacing: 5) { Image(systemName: "forward.fill"); Text("Next song"); KeyHint(key: "M") } }
+                        .buttonStyle(SlabButton(Paint.of(5), size: 15, height: 30))
+                        .keyboardShortcut("m", modifiers: []).accessibilityIdentifier("nextSong")
+                    Button { music.turnOff() } label: { HStack(spacing: 5) { Image(systemName: "speaker.slash.fill"); Text("Music off"); KeyHint(key: "O") } }
+                        .buttonStyle(SlabButton(Paint.of(3), size: 15, height: 30))
+                        .keyboardShortcut("o", modifiers: []).accessibilityIdentifier("musicOff")
+                }
+            }
         }
     }
 

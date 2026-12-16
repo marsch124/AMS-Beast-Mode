@@ -32,6 +32,43 @@ final class Music: ObservableObject, RunListener {
         didSet { if let played { UserDefaults.standard.set(played.uuidString, forKey: Self.playedKey) } else { UserDefaults.standard.removeObject(forKey: Self.playedKey) } }
     }
     private static let playedKey = "musicPlayedForRun"
+
+    /// 0.11: "Music off" — this run's music was switched off on the run screen. Until "Music on" (or the end)
+    /// the list's Pause and Resume leave Spotify alone, and no song line shows. Kept on this device with the
+    /// run it is for, so it is still known after the app was closed in the middle of the run.
+    @Published private(set) var isOff = false {
+        didSet {
+            if isOff, let id = currentRun { UserDefaults.standard.set(id.uuidString, forKey: Self.offKey) }
+            else { UserDefaults.standard.removeObject(forKey: Self.offKey) }
+        }
+    }
+    private static let offKey = "musicOffForRun"
+    /// Music on was pressed while the list is paused: "Music starts when the list goes on." shows until it does.
+    @Published private(set) var waitsForList = false
+
+    /// Music off: Spotify is paused and stays so for the rest of this run. (Pictures and tests: only the switch.)
+    func turnOff() {
+        guard let id = currentRun, !isOff else { return }
+        if Prefs.quiet { isOff = true; return }
+        guard owns(id), nowPlaying != nil else { return }   // offered only while the song line shows
+        ask = nil   // a start still being asked (Play music a moment ago) must not bring the music back
+        isOff = true
+        hideNowPlaying()
+        MusicBox.pause(for: id)
+    }
+
+    /// Music on: it plays on from where it was — at once, or (the list is paused) when the list goes on.
+    func turnOn() {
+        guard let id = currentRun, isOff else { return }
+        isOff = false
+        // The list is paused: the music waits for it, and the run screen says so.
+        guard MusicOffRule.playsAtOnce(runPaused: wasPaused) else { waitsForList = Prefs.quiet || owns(id); return }
+        guard !Prefs.quiet, owns(id) else { return }
+        MusicBox.resume(for: id)
+        #if os(macOS)
+        askNowPlaying(for: id, after: 1_200_000_000)
+        #endif
+    }
     private var wasPaused = false
     /// The start was due while the list was paused: it starts when the list goes on.
     private var startOnResume = false
@@ -49,7 +86,7 @@ final class Music: ObservableObject, RunListener {
         guard !Prefs.quiet else { return }
         // When it shows and what it says is a rule of its own (BeastCore, tested).
         let line = NowPlayingRule.line(track: track, artist: artist, musicStarted: currentRun != nil && played == currentRun,
-                                       runPaused: wasPaused, spotifyPaused: paused, context: context, playlist: uri)
+                                       runPaused: wasPaused, spotifyPaused: paused, context: context, playlist: uri, musicOff: isOff)
         if line != nil, problem == Self.endedLine { problem = nil }   // music plays after all: the line was wrong, or is over
         if nowPlaying != line { nowPlaying = line }
     }
@@ -81,7 +118,7 @@ final class Music: ObservableObject, RunListener {
     /// After Next song nothing plays any more: the last song of the playlist was skipped. Said plainly; the line
     /// stays (it is true until the run ends or is paused and resumed). Not while the run itself is paused.
     func playlistEnded(for run: UUID) {
-        guard run == currentRun, !wasPaused, problem == nil else { return }
+        guard run == currentRun, !wasPaused, !isOff, problem == nil else { return }
         if nowPlaying != nil { nowPlaying = nil }
         problem = Self.endedLine; canRetry = false
     }
@@ -100,7 +137,7 @@ final class Music: ObservableObject, RunListener {
         asker = Task { @MainActor [weak self] in
             if after > 0 { try? await Task.sleep(nanoseconds: after) }
             while !Task.isCancelled, let self, self.currentRun == id {
-                if self.played == id, !self.wasPaused {
+                if self.played == id, !self.wasPaused, !self.isOff {
                     let now = await MusicBox.nowPlaying()
                     guard !Task.isCancelled, self.currentRun == id else { break }
                     self.spotifyPlays(track: now?.track, artist: now?.artist, paused: now == nil, context: nil)
@@ -113,7 +150,7 @@ final class Music: ObservableObject, RunListener {
 
     func runStarted(_ run: ActiveRun) {
         currentRun = run.id
-        opened = nil; played = nil; ask = nil
+        opened = nil; played = nil; ask = nil; isOff = false; waitsForList = false
         wasPaused = false; startOnResume = false; problem = nil; canRetry = false; leftOver = nil
         uri = run.playlist ?? ""
         // Only a real Spotify playlist is ever handed on (a 0.7 Apple Music name is no music).
@@ -187,6 +224,7 @@ final class Music: ObservableObject, RunListener {
         // One asking is out and still fresh (it waits at most 15 s for the voice, then a few for Spotify).
         if ask != nil, Date().timeIntervalSince(askedAt) < 30 { return }
         problem = nil; canRetry = false; startOnResume = false
+        if isOff { isOff = false }   // Play music means: music
         play(run: id, playOn: played == id)
     }
 
@@ -215,7 +253,12 @@ final class Music: ObservableObject, RunListener {
     /// Something went wrong with Spotify, for the run it was asked for. That run is on: its line on the run
     /// screen. It is over (also when another run is on by now): the line waits on the front page.
     func tell(_ line: String, canRetry retry: Bool, for run: UUID?) {
-        if let run, run == currentRun { problem = line; canRetry = retry } else { leftOver = line }
+        if let run, run == currentRun {
+            // While the music is off nothing but Music off's own pause asks Spotify anything: that pause failed,
+            // so the music is NOT off — the switch goes back, and the line says what happened.
+            if isOff { isOff = false }
+            problem = line; canRetry = retry
+        } else { leftOver = line }
     }
 
     /// The run screen is (back) on. A run restored after the app was closed: when its music had really started,
@@ -225,16 +268,18 @@ final class Music: ObservableObject, RunListener {
         guard !Prefs.quiet, currentRun != run.id else { return }
         currentRun = run.id
         problem = nil; canRetry = false; ask = nil; startOnResume = false; opened = nil
-        wasPaused = run.isPaused
+        waitsForList = false; wasPaused = run.isPaused
         uri = run.playlist ?? ""
-        guard SpotifyLink.isPlaylistURI(uri) else { uri = ""; played = nil; return }
+        guard SpotifyLink.isPlaylistURI(uri) else { uri = ""; played = nil; isOff = false; return }
         #if os(macOS)
         askNowPlaying(for: run.id)
         #endif
         if UserDefaults.standard.string(forKey: Self.playedKey) == run.id.uuidString {
             played = run.id
+            // 0.11: switched off before the app was closed: still off (Music on is offered again).
+            isOff = UserDefaults.standard.string(forKey: Self.offKey) == run.id.uuidString
         } else {
-            played = nil
+            played = nil; isOff = false
             problem = "This list's music is not playing."; canRetry = true
         }
     }
@@ -242,13 +287,14 @@ final class Music: ObservableObject, RunListener {
     func runChanged(_ run: ActiveRun) {
         guard currentRun == run.id, run.isPaused != wasPaused else { return }   // +1 min changes nothing here
         wasPaused = run.isPaused
+        if waitsForList { waitsForList = false }
         if run.isPaused {
             hideNowPlaying()
-            if owns(run.id) { MusicBox.pause(for: run.id) }
+            if MusicOffRule.followsThePause(musicIsOurs: owns(run.id), musicOff: isOff) { MusicBox.pause(for: run.id) }
         } else if startOnResume {
             startOnResume = false; problem = nil
             play(run: run.id, playOn: false)
-        } else if owns(run.id) {
+        } else if MusicOffRule.followsThePause(musicIsOurs: owns(run.id), musicOff: isOff) {
             MusicBox.resume(for: run.id)   // iPhone: once Spotify plays on, the song line is asked for afresh
             #if os(macOS)
             askNowPlaying(for: run.id, after: 1_200_000_000)   // the song line right after Resume
@@ -257,9 +303,12 @@ final class Music: ObservableObject, RunListener {
     }
 
     func runEnded(_ record: RunRecord, completed: Bool) {
-        let mine = owns(record.id)
+        // 0.11: switched off for this run: Spotify is paused already, and is not touched again at the end
+        // (he may have started other music by hand meanwhile).
+        let mine = owns(record.id) && !(currentRun == record.id && isOff)
+        if currentRun == record.id || owns(record.id) { opened = nil; played = nil }
         if currentRun == record.id { hideNowPlaying() }
-        if currentRun == record.id { currentRun = nil; problem = nil; canRetry = false; ask = nil; startOnResume = false }
+        if currentRun == record.id { isOff = false; waitsForList = false; currentRun = nil; problem = nil; canRetry = false; ask = nil; startOnResume = false }
         guard mine else { return }
         opened = nil; played = nil
         MusicBox.pause(for: record.id)   // if that cannot be done, `tell` puts the line on the front page (the run is over)
@@ -458,7 +507,7 @@ enum MusicBox {
             if r.error == notPermitted { Music.shared.tell(notAllowed, canRetry: false, for: runID); return }
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             // (Paused again or over meanwhile: then it is right that nothing plays.)
-            if let now = AppHandles.runs?.run, now.id == runID, !now.isPaused, !(await isPlaying()) { Music.shared.tell("Spotify did not play on.", canRetry: true, for: runID) }
+            if let now = AppHandles.runs?.run, now.id == runID, !now.isPaused, !Music.shared.isOff, !(await isPlaying()) { Music.shared.tell("Spotify did not play on.", canRetry: true, for: runID) }
         }
         #endif
     }
