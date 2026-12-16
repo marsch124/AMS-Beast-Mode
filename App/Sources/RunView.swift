@@ -10,6 +10,7 @@ struct RunView: View {
     @State private var showNote = false
     @Environment(\.scenePhase) private var phase
     @ObservedObject private var nod = HeadNod.shared
+    @ObservedObject private var voice = VoiceCommands.shared
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { t in
@@ -82,12 +83,18 @@ struct RunView: View {
         .onChange(of: askStop) { _, _ in if let r = runs.run { listen(r) } }
         .disabled(askStop)   // Return must not press Done behind the End question
         .onChange(of: phase) { _, _ in if let r = runs.run { listen(r) } }
-        .onDisappear { nod.stop() }
+        .onDisappear { nod.stop(); voice.screen(allows: false) }
     }
 
     /// With AirPods on, a double nod is Done — only while the clock runs, the app is in front and no note is being typed.
     private func listen(_ run: ActiveRun) {
         if run.isPaused || showNote || askStop || phase != .active { nod.stop() } else { nod.start { runs.done() } }
+        // 0.7: a run restored after the app was closed gets its background sound and call-outs back.
+        BackgroundSound.shared.resume(run)
+        CallOuts.shared.resume(run)
+        // 0.7: voice commands also while paused (for "Beast, continue"); with the screen dark only while the
+        // background sound keeps the app awake. Never with the note or the End question open.
+        voice.screen(allows: !showNote && !askStop && (phase == .active || BackgroundSound.shared.isLoopOn))
     }
 
     /// The clock: the time in the biggest letters, and under it a row of teeth that go dark one by one.
@@ -126,6 +133,14 @@ struct RunView: View {
             switch nod.state {
             case .listening: Label("AirPods on: nod twice = Done", systemImage: "airpods")
             case .notAllowed: Label("Nod twice = Done needs Motion allowed for Beast Mode", systemImage: "airpods")
+            default: EmptyView()
+            }
+            switch voice.state {
+            case .listening:
+                Label(run.isHard ? "Say “Beast, done” or “Beast, one more minute”" : "Say “Beast, done”, “Beast, skip” or “Beast, one more minute”",
+                      systemImage: "mic.fill").accessibilityIdentifier("runVoiceLine")
+            case .notAllowed:
+                Label("Voice commands need the microphone allowed for Beast Mode", systemImage: "mic.slash.fill").accessibilityIdentifier("runVoiceLine")
             default: EmptyView()
             }
         }
