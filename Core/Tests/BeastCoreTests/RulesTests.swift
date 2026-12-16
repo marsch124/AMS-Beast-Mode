@@ -95,6 +95,14 @@ final class QuoteBagTests: XCTestCase {
         XCTAssertEqual(QuoteBag.spoken(task: " Make the bed ", quote: "Stay hard!"), "Make the bed. Stay hard!")
         XCTAssertEqual(QuoteBag.spoken(task: "Go!", quote: "Stay hard!"), "Go! Stay hard!")
         XCTAssertEqual(QuoteBag.spoken(task: "", quote: "Stay hard!"), "Stay hard!")
+        // 0.7: the owner's own shouts.
+        XCTAssertEqual(QuoteBag.spoken(task: "Make the bed", quote: ""), "Make the bed")
+        XCTAssertEqual(QuoteBag.clean(["  Go \n now ", "", "Go now", "Push!"]), ["Go now", "Push!"])
+        XCTAssertEqual(QuoteBag.clean(Array(repeating: "x", count: 3) + (0..<40).map { "Shout \($0)" }).count, QuoteBag.maxShouts)
+        var own = QuoteBag(quotes: ["One", "Two"])
+        XCTAssertEqual(Set([own.next(), own.next()]), ["One", "Two"])
+        own.use([]); XCTAssertEqual(own.next(), "")
+        own.use(["Only"]); XCTAssertEqual(own.next(), "Only"); XCTAssertEqual(own.next(), "Only")
     }
 }
 

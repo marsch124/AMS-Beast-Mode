@@ -18,19 +18,41 @@ public struct QuoteBag: Sendable {
     public static func spoken(task: String, quote: String) -> String {
         var name = task.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return quote }
+        guard !quote.isEmpty else { return name }
         if let last = name.last, !".!?".contains(last) { name += "." }
         return "\(name) \(quote)"
     }
 
+    /// 0.7: the owner can change the shouts (Settings › Voice › Your shouts).
+    public static let maxShouts = 30
+    public static let maxLength = 120
+    /// Tidied for keeping: one line each, no empty ones, no doubles, at most 30 of at most 120 letters.
+    public static func clean(_ list: [String]) -> [String] {
+        var out: [String] = []
+        for s in list {
+            let one = String(s.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ").prefix(maxLength))
+            if !one.isEmpty, !out.contains(one) { out.append(one) }
+        }
+        return Array(out.prefix(maxShouts))
+    }
+
+    private var all: [String]
     private var left: [String] = []
     private var last: String?
 
-    public init() {}
+    public init(quotes: [String] = QuoteBag.quotes) { all = quotes }
 
-    /// The next shout. `shuffle` is replaceable so tests can fix the order.
+    /// Takes a changed list of shouts; the bag starts anew only when the list really changed.
+    public mutating func use(_ quotes: [String]) {
+        guard quotes != all else { return }
+        all = quotes; left = []
+    }
+
+    /// The next shout; "" when the owner removed them all. `shuffle` is replaceable so tests can fix the order.
     public mutating func next(shuffle: ([String]) -> [String] = { $0.shuffled() }) -> String {
+        guard !all.isEmpty else { return "" }
         if left.isEmpty {
-            left = shuffle(Self.quotes)
+            left = shuffle(all)
             if left.count > 1, left.first == last { left.swapAt(0, left.count - 1) }
         }
         let q = left.removeFirst()

@@ -35,12 +35,15 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var modifiedAt: Date = .distantPast
     /// When a safety copy was last proved (written, read back, counted).
     public var lastRestoreProofAt: Date? = nil
+    /// 0.7: the owner's own shouts. nil = the seven the app came with; an empty list = no shout, only the task's name.
+    public var shouts: [String]? = nil
     public init() {}
-    enum CodingKeys: String, CodingKey { case modifiedAt, lastRestoreProofAt }
+    enum CodingKeys: String, CodingKey { case modifiedAt, lastRestoreProofAt, shouts }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         modifiedAt = try c.get(.modifiedAt, .distantPast)
         lastRestoreProofAt = try c.opt(.lastRestoreProofAt)
+        shouts = try c.opt(.shouts)
     }
 }
 

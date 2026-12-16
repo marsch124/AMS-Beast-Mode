@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var showGuide = false
     @State private var showNews = false
     @State private var showLog = false
+    @State private var showShouts = false
     @State private var notifications: UNAuthorizationStatus?
 
     var body: some View {
@@ -25,6 +26,8 @@ struct SettingsView: View {
         .sheet(isPresented: $showGuide) { GuideView() }
         .sheet(isPresented: $showNews) { WhatsNewView() }
         .sheet(isPresented: $showLog) { HistoryView() }
+        .sheet(isPresented: $showShouts) { ShoutsEditor() }
+        .onAppear { if RunMode.openKey == "settings", RunMode.showKey == "shouts" { showShouts = true } }   // pictures: "-open:settings -show:shouts"
         .task { await refreshNotifications() }
     }
 
@@ -100,6 +103,19 @@ struct SettingsView: View {
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.tint(Look.ochre).toggleStyle(.switch).accessibilityIdentifier("settings.shout")
             }
+            // 0.7: his own shouts.
+            Button { showShouts = true } label: {
+                HStack(spacing: 8) {
+                    IconSquare(symbol: "text.bubble.fill", fill: Look.ochre, ink: Look.soot)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Your shouts").font(.body.weight(.bold)).foregroundStyle(Look.text)
+                        Text("Add, change or remove what the voice shouts.").font(.caption).foregroundStyle(Look.soft)
+                    }
+                    Spacer(minLength: 4)
+                    Text("\((store.data.settings.shouts ?? QuoteBag.quotes).count)").font(.body.weight(.heavy)).foregroundStyle(Look.ochre)
+                    Image(systemName: "chevron.right").font(.subheadline.weight(.heavy)).foregroundStyle(Look.ochre)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityIdentifier("settings.shouts")
             HStack(spacing: 8) {
                 IconSquare(symbol: "music.note", fill: Look.ochre, ink: Look.soot)
                 Toggle(isOn: $happyTones) {
