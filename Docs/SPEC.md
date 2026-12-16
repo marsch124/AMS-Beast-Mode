@@ -264,3 +264,9 @@ No widget other than the Lock Screen clock. No import. The Lock Screen clock is 
 - File format 2 (three new list fields). A device still on 0.1 shows "Update this device first" once a 0.2 device has saved.
 - Front page: the header is a rust panel (`Look.rust`) with the mark and "BEAST MODE" in ivory, centred. No buttons in it. The gear (46 pt, fur grey) sits at the bottom right of the window, above the safe area (`settingsButton`), and opens Settings.
 - The Log is the first row of Settings ("Log · Every finished Beast Mode, newest first", identifier openLog) and opens over Settings. The front page has no Log button.
+
+## 0.4 (16 Dec 2026) — front page
+- Top panel "BEAST MODE" on blue 30537E (as the app icon), mark and words ivory.
+- Start on a list card: only `play.fill`, 58 × 58 pt, in the list colour's ink straight on the card (no block, no word); spoken "Start <list name>".
+- Settings: the cog alone (`gearshape.fill`, 30 pt, fur grey), no block behind it.
+- New list: a round + (60 pt circle, maroon, ivory plus) in the middle of the bottom row, cog at the right; hidden at 7 lists (the count line then says so). The wide NEW LIST button under the lists is gone.

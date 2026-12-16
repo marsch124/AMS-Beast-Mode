@@ -77,17 +77,29 @@ struct ListsPage: View {
             Text("BEAST MODE").font(Look.heavy(34)).foregroundStyle(Look.ivory).lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity)
-        .beastCard(Look.rust, pad: 8)
+        .beastCard(Color(red: 0x30/255, green: 0x53/255, blue: 0x7E/255), pad: 8)   // blue, as the app icon (0.4)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
     }
 
     /// Settings sits down at the right, always in reach. (The log is in Settings.)
+    /// Bottom row (0.4): a round + for a new list in the middle, the cog at the right.
     private var settingsButton: some View {
+        ZStack {
+            if !full {
+                Button { newList() } label: {
+                    Image(systemName: "plus").font(.system(size: 30, weight: .black)).foregroundStyle(Look.ivory)
+                        .frame(width: 60, height: 60).background(Paint.of(4).fill, in: Circle())
+                }.buttonStyle(.plain).accessibilityLabel("New list").accessibilityIdentifier("newList")
+            }
+            cogButton.frame(maxWidth: .infinity, alignment: .trailing)
+        }.padding(.horizontal, 8).padding(.bottom, 6)
+    }
+
+    private var cogButton: some View {
         Button { showSettings = true } label: {
-            Image(systemName: "gearshape.fill").font(.system(size: 24, weight: .bold))
-                .frame(width: 46, height: 46).foregroundStyle(Look.ivory).background(Look.fur, in: RoundedRectangle(cornerRadius: 10))
+            Image(systemName: "gearshape.fill").font(.system(size: 30, weight: .bold))
+                .frame(width: 46, height: 46).foregroundStyle(Look.fur).contentShape(Rectangle())   // the cog alone, no grey block (0.4)
         }.buttonStyle(.plain).accessibilityLabel("Settings").accessibilityIdentifier("openSettings")
-            .frame(maxWidth: .infinity, alignment: .trailing).padding(.horizontal, 8).padding(.bottom, 6)
     }
 
     private func runningCard(_ r: ActiveRun) -> some View {
@@ -134,12 +146,6 @@ struct ListsPage: View {
             Text(full ? "7 of 7 lists. Remove one to add another." : "\(lists.count) of \(Limits.maxLists) lists")
                 .font(.footnote.weight(.semibold)).foregroundStyle(Look.soft).frame(maxWidth: .infinity)
                 .accessibilityIdentifier("listCount")
-            if !full {
-                Button { newList() } label: { Label("NEW LIST", systemImage: "plus") }
-                    .buttonStyle(SlabButton(Paint.of(4), size: 22, height: 44))
-                    .frame(maxWidth: 420).frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("newList")
-            }
         }.padding(.top, 4)
     }
 
@@ -177,12 +183,9 @@ struct ListCard: View {
                 .contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("list-\(list.name)")
             Button(action: start) {
-                VStack(spacing: 0) {
-                    Image(systemName: "play.fill").font(.system(size: 20, weight: .black))
-                    Text("Start").font(.caption.weight(.heavy))
-                }
-                .foregroundStyle(paint.fill).frame(width: 52, height: 48).background(paint.ink, in: RoundedRectangle(cornerRadius: 8))
-            }.buttonStyle(.plain).accessibilityIdentifier("start-\(list.name)")
+                Image(systemName: "play.fill").resizable().scaledToFit().padding(.leading, 4)   // the play sign fills the button (0.4)
+                    .frame(width: 58, height: 58).foregroundStyle(paint.ink).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityLabel("Start \(list.name)").accessibilityIdentifier("start-\(list.name)")
         }
         .padding(.vertical, 7).padding(.trailing, 8).padding(.leading, 16)
         .frame(minHeight: 64)
