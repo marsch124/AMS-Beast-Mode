@@ -4,7 +4,7 @@ import Foundation
 /// and the tombstone rules all walk that one list, so a new kind of record cannot be forgotten in one of them.
 public struct AppData: Equatable, Sendable {
     /// 🚨 Raise by one whenever a stored field is added anywhere in Model.swift (and add it in ModelCoding.swift).
-    public static let currentFormat = 3   // 2: monthly repeats (0.2); 3: sound, hard mode, playlist, proof photo (0.7)
+    public static let currentFormat = 4   // 2: monthly repeats (0.2); 3: sound, hard mode, playlist, proof photo (0.7); 4: Spotify playlist + its name, archived (0.8)
     public var format = AppData.currentFormat
     public var savedAt = Date.distantPast
     public var settings = AppSettings()
@@ -141,10 +141,18 @@ extension AppData {
 
     // MARK: What the screens show (live records only)
 
-    /// The lists that are not removed, in the owner's order (then by name).
+    /// The lists that are neither removed nor archived, in the owner's order (then by name): the front page,
+    /// the reminders, Siri, and the count of seven all use these.
     public var liveLists: [BeastList] {
-        lists.filter { !$0.isRemoved }.sorted { ($0.order, $0.name, $0.id.uuidString) < ($1.order, $1.name, $1.id.uuidString) }
+        lists.filter { !$0.isRemoved && !$0.isArchived }.sorted { ($0.order, $0.name, $0.id.uuidString) < ($1.order, $1.name, $1.id.uuidString) }
     }
+    /// 0.8: the archived lists (not removed), newest archived first.
+    public var archivedLists: [BeastList] {
+        lists.filter { !$0.isRemoved && $0.isArchived }
+            .sorted { ($0.archivedAt ?? .distantPast, $0.id.uuidString) > ($1.archivedAt ?? .distantPast, $1.id.uuidString) }
+    }
+    /// Seven lists are on the front page: no new list, no duplicate, and no archived list can be brought back.
+    public var isFull: Bool { liveLists.count >= Limits.maxLists }
     /// The finished Beast Modes that are not removed, newest first.
     public var liveRuns: [RunRecord] {
         runs.filter { !$0.isRemoved }.sorted { ($0.startedAt, $0.id.uuidString) > ($1.startedAt, $1.id.uuidString) }

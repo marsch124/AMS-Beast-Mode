@@ -14,8 +14,8 @@ settings:
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
     # The version lives here only; the Info.plist reads it from these two.
-    MARKETING_VERSION: "0.7"
-    CURRENT_PROJECT_VERSION: "12"
+    MARKETING_VERSION: "0.8"
+    CURRENT_PROJECT_VERSION: "13"
 packages:
   BeastCore:
     path: Core
@@ -23,6 +23,11 @@ packages:
   AMSKeys:
     url: https://github.com/marsch124/AMS-Keys
     revision: 74875a1d3fd24347042692919b0af9a75a13c6a7
+  # 0.8: Spotify's own iOS kit (App Remote) — a list's playlist starts with it. iPhone only; the Mac asks the
+  # Spotify app by AppleScript. The recipe is AMS Workout Companion's (3.7).
+  SpotifyiOS:
+    url: https://github.com/spotify/ios-sdk
+    exactVersion: 5.0.1
 targets:
   AMSBeastMode:
     type: application
@@ -34,6 +39,8 @@ targets:
     dependencies:
       - package: BeastCore
       - package: AMSKeys
+      - package: SpotifyiOS
+        destinationFilters: [iOS]
       # The running clock on the iPhone's Lock Screen.
       - target: AMSBeastModeWidgets
         embed: true
@@ -50,12 +57,12 @@ targets:
         # 0.6.1: PARAGON's shared box, where notes wait for PARAGON's Inbox (the Mac spells it with the Team ID: own file).
         com.apple.security.application-groups: [group.com.schabbauer.amspara]
         # 0.7 (the Mac needs these spelled out; the iPhone ignores them): the microphone for talking a list in and
-        # for voice commands, a picture file the owner picks, and starting a playlist in the Music app.
+        # for voice commands, a picture file the owner picks, and (0.8) starting a playlist in the Spotify app.
+        # The Mac's own file (App-macOS.entitlements) also names Spotify as the one app it may script, and lets
+        # the app ask Spotify's website for a playlist's name.
         com.apple.security.device.audio-input: true
         com.apple.security.files.user-selected.read-only: true
         com.apple.security.automation.apple-events: true
-        com.apple.security.scripting-targets:
-          com.apple.Music: [com.apple.Music.playback, com.apple.Music.library.read]
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: App/Config/App-macOS.entitlements
@@ -91,8 +98,10 @@ targets:
         NSMicrophoneUsageDescription: 'Beast Mode listens when you talk a new list in, and while a list runs for "Beast, done", "Beast, skip" and "Beast, one more minute".'
         NSSpeechRecognitionUsageDescription: Beast Mode turns what you say into the tasks of a new list, and into Done, Skip and One more minute while a list runs. While a list runs the words are worked out on this device only.
         NSCameraUsageDescription: Beast Mode takes a photo of a paper list to read its tasks, and a proof photo at the end of a list when you want one.
-        NSAppleMusicUsageDescription: Beast Mode shows your playlists so that a list can start one of them.
-        NSAppleEventsUsageDescription: Beast Mode asks the Music app for your playlists and starts the one a list is set to.
+        # 0.8: the Mac asks the Spotify app to play, pause and play on.
+        NSAppleEventsUsageDescription: Beast Mode asks the Spotify app to start the playlist a list is set to, and to pause it and play it on with the list.
+        # 0.8: to know whether the Spotify app is on the iPhone (and for Spotify's kit).
+        LSApplicationQueriesSchemes: [spotify]
         # The background sound and the call-outs go on with the screen dark.
         UIBackgroundModes: [audio]
         # A list sent by a friend, as a small ".beastlist" file that opens in Beast Mode.

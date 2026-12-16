@@ -31,11 +31,12 @@ struct BeastModeApp: App {
                     // Whenever the lists change (here or on another device): plan the reminders anew.
                     let center = runs
                     store.didChange = { center.replan(); BeastShortcuts.updateAppShortcutParameters() }   // 0.7: Siri learns the list names
-                    runs.replan(); BeastShortcuts.updateAppShortcutParameters(); IntentDoor.screenIsReady()   // 0.7: a "Start a list" that opened the app
+                    runs.replan(); BeastShortcuts.updateAppShortcutParameters(); IntentDoor.screenIsReady(); store.upkeep()   // 0.7: a "Start a list" that opened the app
                 }
                 .onChange(of: phase) { _, p in
                     // Coming back to the app: fetch what another device saved. Leaving it: write at once.
-                    if p == .active { store.syncNow(); runs.replan() } else if p == .background { store.saveNow() }
+                    if p == .active { store.syncNow(); runs.replan(); Music.shared.appActive(); store.upkeep() }
+                    else if p == .background { store.saveNow(); Music.shared.appAway() }
                 }
                 #if os(macOS)
                 .frame(minWidth: 420, minHeight: 560)
@@ -99,9 +100,13 @@ struct RootView: View {
         .allKeysWindow()
         .onReceive(NotificationCenter.default.publisher(for: .beastStartList)) { note in
             // "Tap to start": the list starts at once (unless another one is running — then that one shows).
-            if let id = note.object as? UUID, let list = store.lists.first(where: { $0.id == id }) { runs.finished = nil; runs.start(list) }
+            guard let id = note.object as? UUID else { return }
+            if let list = store.lists.first(where: { $0.id == id }) { runs.finished = nil; runs.start(list) }
+            else { store.say(store.whyNotThere(id)) }   // 0.8: a reminder of a list archived or removed meanwhile says so
         }
         .onOpenURL { url in
+            // 0.8: amsbeastmode://spotify-callback is Spotify's answer after it started a playlist — before anything else.
+            if Music.shared.handle(url) { return }
             // A list from a friend (".beastlist"). Other links are left alone.
             guard url.isFileURL, url.pathExtension.lowercased() == "beastlist" else { return }
             guard let received = ListInbox.read(url) else { store.say("That file is not a Beast Mode list."); return }

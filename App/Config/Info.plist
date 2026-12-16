@@ -54,12 +54,14 @@
 	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>spotify</string>
+	</array>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Beast Mode asks the Music app for your playlists and starts the one a list is set to.</string>
-	<key>NSAppleMusicUsageDescription</key>
-	<string>Beast Mode shows your playlists so that a list can start one of them.</string>
+	<string>Beast Mode asks the Spotify app to start the playlist a list is set to, and to pause it and play it on with the list.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Beast Mode puts a list in your calendar when you switch on "Show in Calendar" for it, and keeps that one event in step when you change the list.</string>
 	<key>NSCameraUsageDescription</key>

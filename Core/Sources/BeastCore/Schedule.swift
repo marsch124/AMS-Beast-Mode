@@ -61,7 +61,7 @@ public enum Schedule {
 
     /// The next start after a moment; nil without a start time, or for a one-day list whose day has passed.
     public static func nextStart(_ list: BeastList, after: Date, _ c: Calendar) -> Date? {
-        guard let minute = list.startMinute, !list.isRemoved else { return nil }
+        guard let minute = list.startMinute, !list.isRemoved, !list.isArchived else { return nil }   // 0.8: an archived list never starts
         if !list.repeats {
             guard let d = list.day, let at = date(day: d, minute: minute, c), at > after else { return nil }
             return at

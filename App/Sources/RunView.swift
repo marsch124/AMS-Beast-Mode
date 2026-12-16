@@ -11,6 +11,7 @@ struct RunView: View {
     @Environment(\.scenePhase) private var phase
     @ObservedObject private var nod = HeadNod.shared
     @ObservedObject private var voice = VoiceCommands.shared
+    @ObservedObject private var music = Music.shared
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { t in
@@ -73,6 +74,7 @@ struct RunView: View {
             clock(run, now: now, over: over, left: left)
             Spacer(minLength: 0)
             buttons(run, paint: paint, over: over)
+            musicLine
             info(run, now: now)
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
@@ -127,6 +129,22 @@ struct RunView: View {
             .animation(.linear(duration: 0.4), value: lit)
             .accessibilityElement().accessibilityLabel("Time left").accessibilityValue("\(lit) of \(teeth)").accessibilityIdentifier("runTeeth")
             Text("of \((run.current?.plannedSeconds ?? 0) / 60) min").font(.footnote.weight(.bold)).foregroundStyle(Look.soft)
+        }
+    }
+
+    /// 0.8: the list's Spotify music could not start, pause or play on — a plain line, and a small button to try again.
+    @ViewBuilder private var musicLine: some View {
+        if let problem = music.problem {
+            HStack(spacing: 8) {
+                Label(problem, systemImage: "music.note.list").font(.subheadline.weight(.semibold)).foregroundStyle(Look.text)
+                    .lineLimit(2).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("runMusicLine")
+                if music.canRetry {
+                    Button { music.retry() } label: { Label("Play music", systemImage: "play.fill") }
+                        .buttonStyle(SlabButton(Paint.of(5), size: 15, height: 30)).fixedSize()
+                        .accessibilityIdentifier("runMusicRetry")
+                }
+            }.beastCard(pad: 8)
         }
     }
 

@@ -6,6 +6,55 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.8", date: "16 Dec 2026", groups: [
+            WhatsNewGroup(title: "Update both devices together", symbol: "arrow.triangle.2.circlepath", lines: [
+                "The data file is now format 4 (before: 3). Update the iPhone and the Mac together. A device still on 0.7 shows Update this device first once a new one has saved.",
+            ]),
+            WhatsNewGroup(title: "Music now comes from Spotify", symbol: "music.note.list", lines: [
+                "A list's music is now a Spotify playlist. Before, it was a playlist from the Music app (Apple Music). Apple Music is gone from the app.",
+                "A playlist picked in 0.7 does not carry over: those lists now say Music: None. Pick the Spotify playlist once per list.",
+                "New MUSIC page: in Spotify open the playlist, ••• › Share › Copy link to playlist, then press Paste in Beast Mode. Typing or pasting the link into the box works too.",
+                "The page shows the playlist's name, fetched from Spotify. Without internet it says Spotify playlist; it still plays.",
+                "Spotify's whole Share text works too: the link is found among the words. A short link (spotify.link) is followed to its playlist; if that fails, a line says to use Share › Copy link to playlist. A short link to a song or an album is refused.",
+                "A link that is not a Spotify playlist (a song, an album, other words) shows That is not a Spotify playlist link.",
+                "Done pressed before the name arrived: the name is fetched later by itself and shows on the list.",
+                "Remove takes the playlist off the list (Music: None). Cancel leaves it as it was; Done keeps it.",
+                "iPhone: when the list starts, Spotify opens for a moment, starts the playlist and brings you back to Beast Mode. The first time, Spotify asks once whether Beast Mode may play music.",
+                "iPhone: the music starts after the opening shout, so the voice and Spotify do not get in each other's way.",
+                "Mac: Beast Mode asks the Spotify app to play. The first time, the Mac asks whether Beast Mode may control Spotify.",
+                "As before: the music pauses with Pause, plays on with Resume and stops at the end. Only music this list started is ever paused or played again.",
+                "If Spotify is not on the device, the MUSIC page and the run screen say so in plain words.",
+                "If the music did not start or did not play on, the run screen says so, with a small button Play music to try again. Play music always asks for the list's own playlist, unless its music had really started.",
+                "A list paused before the music could start: the music starts when the list goes on.",
+                "If the music could not be stopped at the end (Spotify out of reach, for instance after the screen was dark for long), the front page says so until you press OK.",
+                "After the app was closed in the middle of a list: music that had started is still paused, played on and stopped with the list. If it had not started, a line says so, with Play music, and Spotify is left alone.",
+                "Mac: after starting, Beast Mode looks whether Spotify really plays, and asks once more if not.",
+                "The iPhone no longer asks to see your music library, and the Mac no longer asks to control the Music app.",
+            ]),
+            WhatsNewGroup(title: "Archive a list", symbol: "archivebox.fill", lines: [
+                "New button Archive at the bottom of a saved list, next to Remove list. Press and hold a list on the front page: Archive is there too.",
+                "An archived list is off the front page. It has no reminders, no calendar event and no Siri or Shortcuts start, and it is not one of your seven lists.",
+                "A message says the list was archived, with Undo.",
+                "When there are archived lists, a small button Archived (n) shows at the bottom of the front page. It opens the new Archived page.",
+                "Archived page: each list with Bring back and Remove. Done closes it (Esc on the Mac).",
+                "Bring back puts the list last on the front page. With Show in Calendar on, it gets its calendar event again.",
+                "With 7 lists on the front page, Bring back is refused and a line says to archive or remove one first.",
+                "Remove on the Archived page asks once, then removes the list for good.",
+                "The log keeps every Beast Mode of an archived list.",
+                "A reminder tapped for a list that was archived or removed meanwhile now says so. Before, such a tap did nothing.",
+                "A list open on one device while the other archives it stays an edit; Save keeps your changes and the list stays in Archived, with a line that says so.",
+                "A calendar event that could not be taken out when the list was archived is taken out later by itself.",
+            ]),
+            WhatsNewGroup(title: "Changed", symbol: "square.and.pencil", lines: [
+                "The bottom of a saved list now has four buttons in two rows: Duplicate and Send, Archive and Remove list. Before: three in one row.",
+                "At 7 lists the front page now says 7 of 7 lists. Archive or remove one to add another. Before: Remove one to add another.",
+            ]),
+            WhatsNewGroup(title: "How it works", symbol: "questionmark.circle.fill", lines: [
+                "While it runs: the Music line is now about Spotify. Your lists and Build a list: archiving added.",
+                "Signs in this app: the archive box and the music note line on the run screen are new.",
+                "New pictures for Your lists and While it runs, day and night.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.7", date: "16 Dec 2026", groups: [
             WhatsNewGroup(title: "Update both devices together", symbol: "arrow.triangle.2.circlepath", lines: [
                 "The data file is now format 3 (before: 2). Update the iPhone and the Mac together. A device still on the old version shows Update this device first once a new one has saved.",

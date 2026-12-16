@@ -26,9 +26,9 @@ extension Store {
     /// nil (with a line on screen) at 7 lists.
     @discardableResult
     func duplicate(_ list: BeastList) -> BeastList? {
-        guard lists.count < Limits.maxLists else { say("7 of 7 lists. Remove one to add another."); return nil }
+        guard lists.count < Limits.maxLists else { say("7 of 7 lists. Archive or remove one to add another."); return nil }
         var copy = list
-        copy.id = UUID(); copy.name += " 2"; copy.calendarEventID = nil; copy.inCalendar = false
+        copy.id = UUID(); copy.name += " 2"; copy.calendarEventID = nil; copy.inCalendar = false; copy.archivedAt = nil
         copy.tasks = copy.tasks.map { BeastTask(name: $0.name, minutes: $0.minutes) }
         let used = Set(lists.map(\.paint))
         copy.paint = (0..<Paint.all.count).first { !used.contains($0) } ?? list.paint

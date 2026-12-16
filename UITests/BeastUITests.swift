@@ -46,3 +46,33 @@ final class BeastUITests: XCTestCase {
         XCTAssertTrue(app.buttons["log-Desk raid"].waitForExistence(timeout: 5))
     }
 }
+
+/// 0.8: archive a list and bring it back. Invented lists ("-sample"); everything is found by its identifier.
+final class ArchiveUITests: XCTestCase {
+    func testArchiveAndBringBack() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-sample", "-bottom"]   // "-bottom": the list page shows its lower half
+        app.launch()
+        let card = app.buttons["list-Desk clear-out"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["listCount"].label, "4 of 7 lists")
+        XCTAssertFalse(app.buttons["archivedOpen"].exists)
+        card.tap()
+        XCTAssertTrue(app.buttons["archiveList"].waitForExistence(timeout: 5))
+        app.buttons["archiveList"].tap()
+
+        // Off the front page, not one of the seven, and the Archived button is there.
+        XCTAssertTrue(app.buttons["archivedOpen"].waitForExistence(timeout: 5))
+        XCTAssertFalse(card.exists)
+        XCTAssertEqual(app.staticTexts["listCount"].label, "3 of 7 lists")
+        app.buttons["archivedOpen"].tap()
+        XCTAssertTrue(app.buttons["bringBack-Desk clear-out"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["removeArchived-Desk clear-out"].exists)
+        app.buttons["bringBack-Desk clear-out"].tap()
+
+        // Back on the front page; the archive is empty, so its page and its button are gone.
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["listCount"].label, "4 of 7 lists")
+        XCTAssertFalse(app.buttons["archivedOpen"].exists)
+    }
+}

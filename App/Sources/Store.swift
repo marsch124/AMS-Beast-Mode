@@ -129,6 +129,15 @@ final class Store: ObservableObject {
         load()
         // Tests and guide pictures: invented lists (BeastCore's Sample).
         if isTestRun && args.contains("-sample") { data = Sample.data; data.settings.lastRestoreProofAt = Date() }
+        // Pictures only: "-withMusic" gives the first list an invented Spotify playlist.
+        if isTestRun && args.contains("-withMusic"), !data.lists.isEmpty {
+            data.lists[0].playlist = "spotify:playlist:5A3B1E00inventedPic001"; data.lists[0].playlistName = "Morning power"
+        }
+        // Pictures only: "-archivedOne" adds one invented archived list, so the front page shows "Archived (1)".
+        if isTestRun && args.contains("-archivedOne") {
+            data.lists.append(BeastList(name: "Before a trip", paint: 5, tasks: [BeastTask(name: "Pack the bag", minutes: 10), BeastTask(name: "Charge everything", minutes: 5)],
+                                        order: 9, archivedAt: Date(timeIntervalSince1970: 1_796_000_000)))
+        }
         if isTestRun && args.contains("-needsUpdate") { data.format = AppData.currentFormat + 1 }
         if isTestRun && args.contains("-saveProblem") { saveProblem = "The file could not be written." }
         if isTestRun && args.contains("-waitingForCloud") { fileState = .waiting; sharedLoaded = false }
@@ -553,15 +562,72 @@ final class Store: ObservableObject {
     @discardableResult
     func save(_ list: BeastList) -> Bool {
         var l = list
-        let isThere = data.lists.contains { $0.id == l.id && !$0.isRemoved }
-        if !isThere, !l.isRemoved, data.lists.filter({ !$0.isRemoved }).count >= Limits.maxLists {
-            say("7 of 7 lists. Remove one to add another."); return false
+        // 0.8: only the lists on the front page count towards seven; an archived list is saved whatever their number.
+        let isThere = data.lists.contains { $0.id == l.id && !$0.isRemoved && !$0.isArchived }
+        if !isThere, !l.isRemoved, !l.isArchived, data.isFull {
+            say("7 of 7 lists. Archive or remove one to add another."); return false
         }
-        if !data.lists.contains(where: { $0.id == l.id }) { l.order = (data.lists.filter { !$0.isRemoved }.map(\.order).max() ?? -1) + 1 }
+        if !data.lists.contains(where: { $0.id == l.id }) { l.order = (data.liveLists.map(\.order).max() ?? -1) + 1 }
         return put(l, in: \.lists)
     }
     /// Removes a list with a tombstone, so the removal reaches the other devices too. Its finished Beast Modes stay.
     func remove(_ list: BeastList) { remove(list.id, in: \.lists) }
+
+    // MARK: Archive (0.8)
+
+    /// For a tapped reminder (or a start) of a list that is not on the front page: one plain line why.
+    func whyNotThere(_ id: UUID) -> String {
+        if let l = data.lists.first(where: { $0.id == id && !$0.isRemoved }), l.isArchived {
+            return "\(l.name.isEmpty ? "That list" : l.name) is archived. Bring it back from Archived to start it."
+        }
+        return "That list is not there any more."
+    }
+
+    /// The archived lists, newest archived first.
+    var archived: [BeastList] { data.archivedLists }
+
+    /// Archives a list as it is stored: off the front page, no reminders, no Siri start, not one of the seven; its
+    /// calendar event is taken out. Its finished Beast Modes stay in the log. The message carries Undo.
+    func archive(_ list: BeastList) {
+        guard var l = data.lists.first(where: { $0.id == list.id && !$0.isRemoved && !$0.isArchived }) else { return }
+        l.archivedAt = Date.stamp
+        guard put(l, in: \.lists, action: "archived") else { return }
+        let name = l.name.isEmpty ? "The list" : l.name
+        say("\(name) archived.") { [weak self] in self?.bringBack(l) }
+        guard l.calendarEventID != nil else { return }
+        Task { @MainActor in
+            // An archived list is "not in the calendar": this takes its event out. On trouble the event's name is kept for a later try.
+            let result = await CalendarSync.apply(l)
+            if result.eventID != l.calendarEventID, var now = self.data.lists.first(where: { $0.id == l.id && !$0.isRemoved && $0.isArchived }) {
+                now.calendarEventID = result.eventID
+                self.save(now)
+            }
+            if let p = result.problem { self.say(p) }
+        }
+    }
+
+    /// Brings an archived list back to the front page, last in the row; with "Show in Calendar" on it gets its
+    /// event again. False (with a line on screen) when seven lists are there already.
+    @discardableResult
+    func bringBack(_ list: BeastList) -> Bool {
+        guard var l = data.lists.first(where: { $0.id == list.id && !$0.isRemoved && $0.isArchived }) else { return false }
+        guard !data.isFull else { say("7 of 7 lists. Archive or remove one first."); return false }
+        l.archivedAt = nil
+        l.order = (data.liveLists.map(\.order).max() ?? -1) + 1
+        guard put(l, in: \.lists, action: "brought back") else { return false }
+        say("\(l.name.isEmpty ? "The list" : l.name) is back.")
+        guard l.inCalendar else { return true }
+        Task { @MainActor in
+            let result = await CalendarSync.apply(l)
+            if var now = self.lists.first(where: { $0.id == l.id }), result.eventID != now.calendarEventID || (result.eventID == nil && now.inCalendar) {
+                now.calendarEventID = result.eventID
+                if result.eventID == nil { now.inCalendar = false }
+                self.save(now)
+            }
+            if let p = result.problem { self.say(p) }
+        }
+        return true
+    }
 
     /// The lists in a new order: the ids as they now stand, first to last. Only lists that moved are stamped.
     func reorder(_ ids: [UUID]) {

@@ -59,20 +59,28 @@ public struct BeastList: Identifiable, Equatable, Sendable {
     public var sound: String
     /// 0.7: hard mode — no Pause and no Skip while this list runs.
     public var hard: Bool
-    /// 0.7: the name of the music playlist that starts with this list; "" = none.
+    /// The music that starts with this list: a Spotify playlist, "spotify:playlist:<22 letters and digits>"; "" = none.
+    /// (0.7 kept an Apple Music playlist's NAME here; such a name is read as none since 0.8.)
     public var playlist: String
+    /// 0.8: that playlist's name as Spotify gave it, for showing; "" = not known.
+    public var playlistName: String
+    /// 0.8: set when the list was archived — off the front page, no reminders, no calendar event, no Siri start,
+    /// not counted among the seven. nil = an everyday list.
+    public var archivedAt: Date?
 
     public init(id: UUID = UUID(), name: String = "", paint: Int = 0, tasks: [BeastTask] = [], startMinute: Int? = nil,
                 day: String? = nil, weekdays: [Int] = [], everyWeeks: Int = 1, weekAnchor: String? = nil,
                 monthDay: Int? = nil, monthWeek: Int? = nil, monthWeekday: Int? = nil,
                 inCalendar: Bool = false, calendarEventID: String? = nil, reminders: Bool = true, order: Int = 0,
-                changedAt: Date = Date(), removedAt: Date? = nil, sound: String = "", hard: Bool = false, playlist: String = "") {
+                changedAt: Date = Date(), removedAt: Date? = nil, sound: String = "", hard: Bool = false, playlist: String = "",
+                playlistName: String = "", archivedAt: Date? = nil) {
         self.id = id; self.name = name; self.paint = paint; self.tasks = tasks; self.startMinute = startMinute
         self.day = day; self.weekdays = weekdays; self.everyWeeks = everyWeeks; self.weekAnchor = weekAnchor
         self.monthDay = monthDay; self.monthWeek = monthWeek; self.monthWeekday = monthWeekday
         self.inCalendar = inCalendar; self.calendarEventID = calendarEventID; self.reminders = reminders
         self.order = order; self.changedAt = changedAt; self.removedAt = removedAt
         self.sound = sound; self.hard = hard; self.playlist = playlist
+        self.playlistName = playlistName; self.archivedAt = archivedAt
     }
 
     public var totalMinutes: Int { tasks.reduce(0) { $0 + $1.minutes } }
@@ -80,6 +88,7 @@ public struct BeastList: Identifiable, Equatable, Sendable {
     public var isMonthly: Bool { weekdays.isEmpty && (monthDay != nil || (monthWeek != nil && monthWeekday != nil)) }
     public var repeats: Bool { !weekdays.isEmpty || isMonthly }
     public var isRemoved: Bool { removedAt != nil }
+    public var isArchived: Bool { archivedAt != nil }
 }
 
 /// How one task of a finished Beast Mode went.

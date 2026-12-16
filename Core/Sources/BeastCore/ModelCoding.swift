@@ -22,10 +22,12 @@ extension BeastTask: Codable {
 extension BeastList: Record {
     public static var kindName: String { "List" }
     enum CodingKeys: String, CodingKey {
-        case id, name, paint, tasks, startMinute, day, weekdays, everyWeeks, weekAnchor, monthDay, monthWeek, monthWeekday, inCalendar, calendarEventID, reminders, order, changedAt, removedAt, sound, hard, playlist
+        case id, name, paint, tasks, startMinute, day, weekdays, everyWeeks, weekAnchor, monthDay, monthWeek, monthWeekday, inCalendar, calendarEventID, reminders, order, changedAt, removedAt, sound, hard, playlist, playlistName, archivedAt
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        // 0.8: only a Spotify playlist counts. A 0.7 Apple Music playlist name is read as "no music".
+        let music = SpotifyLink.isPlaylistURI(try c.get(.playlist, "")) ? try c.get(.playlist, "") : ""
         self.init(id: try c.decode(UUID.self, forKey: .id),
                   name: try c.get(.name, ""), paint: try c.get(.paint, 0), tasks: try c.get(.tasks, []),
                   startMinute: try c.opt(.startMinute), day: try c.opt(.day), weekdays: try c.get(.weekdays, []),
@@ -35,12 +37,14 @@ extension BeastList: Record {
                   reminders: try c.get(.reminders, true), order: try c.get(.order, 0),
                   // No stamp in the file: older than anything, so it never wins a merge by accident.
                   changedAt: try c.get(.changedAt, .distantPast), removedAt: try c.opt(.removedAt),
-                  sound: try c.get(.sound, ""), hard: try c.get(.hard, false), playlist: try c.get(.playlist, ""))
+                  sound: try c.get(.sound, ""), hard: try c.get(.hard, false), playlist: music,
+                  playlistName: music.isEmpty ? "" : try c.get(.playlistName, ""), archivedAt: try c.opt(.archivedAt))
     }
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(id, forKey: .id); try c.encode(name, forKey: .name); try c.encode(paint, forKey: .paint)
         try c.encode(sound, forKey: .sound); try c.encode(hard, forKey: .hard); try c.encode(playlist, forKey: .playlist)
+        try c.encode(playlistName, forKey: .playlistName); try c.encodeIfPresent(archivedAt, forKey: .archivedAt)
         try c.encode(tasks, forKey: .tasks); try c.encodeIfPresent(startMinute, forKey: .startMinute)
         try c.encodeIfPresent(day, forKey: .day); try c.encode(weekdays, forKey: .weekdays)
         try c.encode(everyWeeks, forKey: .everyWeeks); try c.encodeIfPresent(weekAnchor, forKey: .weekAnchor)

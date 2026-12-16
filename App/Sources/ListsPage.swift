@@ -13,6 +13,8 @@ struct ListsPage: View {
     @State private var dragging: UUID?
     @State private var choosing = false
     @State private var sending: BeastList?
+    @State private var showArchived = false
+    @ObservedObject private var music = Music.shared
 
     private var lists: [BeastList] { store.lists }
     private var full: Bool { lists.count >= Limits.maxLists }
@@ -21,12 +23,14 @@ struct ListsPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
                 header
+                if let line = music.leftOver { musicCard(line) }
                 if let r = runs.run { runningCard(r) }
                 if lists.isEmpty { emptyCard } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 6)], spacing: 6) {
                         ForEach(lists) { list in
                             ListCard(list: list, open: { editing = list }, start: { runs.start(list) },
-                                     duplicate: { store.duplicate(list) }, send: { sending = list })
+                                     duplicate: { store.duplicate(list) }, send: { sending = list },
+                                     archive: { store.archive(list) })
                                 .movable(list.id, dragging: $dragging, order: lists.map(\.id)) { from, to in
                                     var ids = lists.map(\.id)
                                     ids.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
@@ -44,7 +48,8 @@ struct ListsPage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { settingsButton }
         .background(Look.page.ignoresSafeArea())
         .sheet(item: $editing) { list in
-            ListEditor(list: list, isNew: !store.lists.contains { $0.id == list.id })
+            // An edit stays an edit when another device archives the list meanwhile (0.8): new = no such list at all.
+            ListEditor(list: list, isNew: !store.data.lists.contains { $0.id == list.id && !$0.isRemoved })
         }
         .sheet(isPresented: $choosing) {
             NewListChooser { draft in
@@ -60,6 +65,7 @@ struct ListsPage: View {
         .sheet(isPresented: $showHistory) { HistoryView() }
         .sheet(isPresented: $showGuide) { GuideView() }
         .sheet(isPresented: $showNews) { WhatsNewView() }
+        .sheet(isPresented: $showArchived) { ArchivedPage() }
         .onReceive(NotificationCenter.default.publisher(for: .beastShowGuide)) { _ in showGuide = true }
         .onAppear {
             // Tests and pictures: "-open:list" (the first list), "-open:new", "-open:settings", "-open:log", "-open:guide", "-open:news".
@@ -73,6 +79,7 @@ struct ListsPage: View {
             case "guide": showGuide = true
             case "news": showNews = true
             case "send": sending = store.lists.first
+            case "archived": showArchived = true
             default: break
             }
             openArrived()
@@ -82,7 +89,9 @@ struct ListsPage: View {
         .onReceive(NotificationCenter.default.publisher(for: .beastShowSettings)) { _ in showSettings = true }
         .onReceive(NotificationCenter.default.publisher(for: .beastDraftArrived)) { _ in openArrived() }
         .onReceive(NotificationCenter.default.publisher(for: .beastOpenList)) { note in
-            if editing == nil, let id = note.object as? UUID, let list = store.lists.first(where: { $0.id == id }) { editing = list }
+            guard editing == nil, let id = note.object as? UUID else { return }
+            if let list = store.lists.first(where: { $0.id == id }) { editing = list }
+            else { store.say(store.whyNotThere(id)) }   // 0.8: a reminder of a list archived or removed meanwhile says so
         }
     }
 
@@ -120,6 +129,18 @@ struct ListsPage: View {
             Image(systemName: "gearshape.fill").font(.system(size: 30, weight: .bold))
                 .frame(width: 46, height: 46).foregroundStyle(Look.fur).contentShape(Rectangle())   // the cog alone, no grey block (0.4)
         }.buttonStyle(.plain).accessibilityLabel("Settings").accessibilityIdentifier("openSettings")
+    }
+
+    /// 0.8: the music could not be stopped when a list ended (Spotify was out of reach): it stays here until OK.
+    private func musicCard(_ line: String) -> some View {
+        HStack(spacing: 8) {
+            IconSquare(symbol: "music.note.list", fill: Paint.of(6).fill, ink: Paint.of(6).ink)
+            Text(line).font(.subheadline.weight(.semibold)).foregroundStyle(Look.text)
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("musicLeftOver")
+            Button("OK") { music.leftOver = nil }
+                .buttonStyle(SlabButton(Paint.of(5), size: 15, height: 30)).fixedSize().accessibilityIdentifier("musicLeftOverOK")
+        }.beastCard()
     }
 
     private func runningCard(_ r: ActiveRun) -> some View {
@@ -163,15 +184,25 @@ struct ListsPage: View {
 
     private var footer: some View {
         VStack(spacing: 6) {
-            Text(full ? "7 of 7 lists. Remove one to add another." : "\(lists.count) of \(Limits.maxLists) lists")
+            Text(full ? "7 of 7 lists. Archive or remove one to add another." : "\(lists.count) of \(Limits.maxLists) lists")
                 .font(.footnote.weight(.semibold)).foregroundStyle(Look.soft).frame(maxWidth: .infinity)
                 .accessibilityIdentifier("listCount")
+            // 0.8: the archived lists wait behind a small button, shown only when there are any.
+            if !store.archived.isEmpty {
+                Button { showArchived = true } label: {
+                    Label("Archived (\(store.archived.count))", systemImage: "archivebox.fill")
+                        .font(.footnote.weight(.heavy)).foregroundStyle(Paint.of(3).ink)
+                        .padding(.horizontal, 12).frame(minHeight: 30)
+                        .background(Paint.of(3).fill, in: RoundedRectangle(cornerRadius: 8))
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityIdentifier("archivedOpen")
+            }
         }.padding(.top, 4)
     }
 
     /// A new list in the list page: empty, or filled from a draft (0.7). Nothing is saved until Save there.
     func newList(from draft: ListDraft? = nil, received: ListShare.Received? = nil) {
-        guard !full else { store.say("7 of 7 lists. Remove one to add another."); return }
+        guard !full else { store.say("7 of 7 lists. Archive or remove one to add another."); return }
         guard editing == nil else { return }
         // The first colour no other list has.
         let used = Set(lists.map(\.paint))
@@ -188,7 +219,7 @@ extension ListsPage {
     func openArrived() {
         guard let r = ListInbox.pending else { return }
         ListInbox.pending = nil
-        guard editing == nil, !choosing, !showSettings, !showHistory, !showGuide, !showNews, sending == nil else {
+        guard editing == nil, !choosing, !showSettings, !showHistory, !showGuide, !showNews, !showArchived, sending == nil else {
             store.say("Close the open list first, then open the file again."); return
         }
         newList(from: r.draft, received: r)
@@ -202,6 +233,7 @@ struct ListCard: View {
     let start: () -> Void
     var duplicate: () -> Void = {}
     var send: () -> Void = {}
+    var archive: () -> Void = {}
 
     var body: some View {
         let paint = Paint.of(list.paint)
@@ -237,6 +269,7 @@ struct ListCard: View {
             Button { open() } label: { Label("Open", systemImage: "square.and.pencil") }
             Button { duplicate() } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
             Button { send() } label: { Label("Send to a friend", systemImage: "paperplane.fill") }
+            Button { archive() } label: { Label("Archive", systemImage: "archivebox") }   // 0.8
         }
     }
 }

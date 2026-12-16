@@ -63,6 +63,9 @@ struct GuideSigns: View {
                     Label("Photo", systemImage: "camera.fill").font(.caption.weight(.heavy)).foregroundStyle(Paint.of(5).ink)
                         .padding(.horizontal, 6).padding(.vertical, 3).background(Paint.of(5).fill, in: RoundedRectangle(cornerRadius: 6))
                 }
+                GuideSign(meaning: "Music note line, on the run screen or the front page: the list's Spotify music did not start, play on or stop. Play music tries again.") {
+                    Image(systemName: "music.note.list").font(.system(size: 20, weight: .bold)).foregroundStyle(Look.text)
+                }
                 GuideSign(meaning: "Microphone line at the bottom of the run screen: the app is listening for Beast, done, Beast, skip and the rest. A crossed-out microphone: the microphone is not allowed.") {
                     Image(systemName: "mic.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Look.soft)
                 }
@@ -82,6 +85,12 @@ struct GuideSigns: View {
                 GuideSign(meaning: "Lock with Hard (HARD MODE on the run screen, the summary and the log): hard mode, no Pause and no Skip.") {
                     Label("Hard", systemImage: "lock.fill").font(.caption.weight(.heavy)).foregroundStyle(Paint.of(4).ink)
                         .padding(.horizontal, 6).padding(.vertical, 3).background(Paint.of(4).fill, in: RoundedRectangle(cornerRadius: 6))
+                }
+                GuideSign(meaning: "Archive box: archives a list, or marks an archived one. Archived lists rest: no reminders, not one of the seven.") {
+                    IconSquare(symbol: "archivebox.fill", fill: Paint.of(3).fill, ink: Paint.of(3).ink, side: 28)
+                }
+                GuideSign(meaning: "Turn-back arrow: brings something back — an archived list to the front page, the first seven shouts.") {
+                    Image(systemName: "arrow.uturn.backward").font(.system(size: 20, weight: .black)).foregroundStyle(Paint.of(2).fill)
                 }
                 GuideSign(meaning: "Blue tick circle: a PARAGON action chosen for the new list. An empty circle is not chosen.") {
                     Image(systemName: "checkmark.circle.fill").font(.system(size: 24, weight: .bold)).foregroundStyle(Paint.of(5).fill)

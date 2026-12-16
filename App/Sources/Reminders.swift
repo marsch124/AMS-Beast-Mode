@@ -55,7 +55,7 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
         let c = Schedule.calendar()
         var planned: [(at: Date, request: UNNotificationRequest)] = []
 
-        let reminding = lists.filter { $0.reminders && !$0.isRemoved && $0.startMinute != nil }
+        let reminding = lists.filter { $0.reminders && !$0.isRemoved && !$0.isArchived && $0.startMinute != nil }
         let starts = Self.startsPerList(reminding.count)
         for list in reminding {
             let name = list.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "List" : list.name

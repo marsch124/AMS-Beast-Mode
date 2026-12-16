@@ -311,7 +311,7 @@ struct ListEditor: View {
                 pickMenu("Sound", $draft.sound, BackSound.allCases.map { ($0.rawValue, $0.title) }, id: "listSound")
             }
             Divider()
-            PlaylistRow(playlist: $draft.playlist)
+            PlaylistRow(playlist: $draft.playlist, name: $draft.playlistName)
             Divider()
             HStack(spacing: 8) {
                 IconSquare(symbol: "lock.fill", fill: Look.maroon, ink: Look.ivory)
@@ -328,14 +328,21 @@ struct ListEditor: View {
         .onDisappear { BackgroundSound.shared.stopPreview() }
     }
 
+    /// 0.8: two rows of two (Archive is new) — four words in one row were too tight on the iPhone.
     private var lowerButtons: some View {
-        HStack(spacing: 6) {
-            Button { duplicate() } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
-                .buttonStyle(SlabButton(Paint.of(5), size: 17, height: 36)).accessibilityIdentifier("duplicateList")
-            Button { showSend = true } label: { Label("Send", systemImage: "paperplane.fill") }
-                .buttonStyle(SlabButton(Paint.of(1), size: 17, height: 36)).accessibilityIdentifier("sendList")
-            Button { askRemove = true } label: { Label("Remove list", systemImage: "trash.fill") }
-                .buttonStyle(SlabButton(Paint.of(4), size: 17, height: 36)).accessibilityIdentifier("removeList")
+        VStack(spacing: 6) {
+            HStack(spacing: 6) {
+                Button { duplicate() } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
+                    .buttonStyle(SlabButton(Paint.of(5), size: 17, height: 36)).accessibilityIdentifier("duplicateList")
+                Button { showSend = true } label: { Label("Send", systemImage: "paperplane.fill") }
+                    .buttonStyle(SlabButton(Paint.of(1), size: 17, height: 36)).accessibilityIdentifier("sendList")
+            }
+            HStack(spacing: 6) {
+                Button { archiveList() } label: { Label("Archive", systemImage: "archivebox.fill") }
+                    .buttonStyle(SlabButton(Paint.of(3), size: 17, height: 36)).accessibilityIdentifier("archiveList")
+                Button { askRemove = true } label: { Label("Remove list", systemImage: "trash.fill") }
+                    .buttonStyle(SlabButton(Paint.of(4), size: 17, height: 36)).accessibilityIdentifier("removeList")
+            }
         }
     }
 
@@ -369,9 +376,21 @@ struct ListEditor: View {
             }
         }
         if list.startMinute == nil { list.inCalendar = false; list.day = nil }
+        // 0.8: as the list is stored now. Archived on another device while it was open here: it stays archived
+        // (the changes are kept with it). A playlist name fetched meanwhile is not thrown away.
+        let stored = store.data.lists.first { $0.id == list.id && !$0.isRemoved }
+        if let stored, stored.isArchived { list.archivedAt = stored.archivedAt; list.calendarEventID = stored.calendarEventID }
+        if let stored, list.playlistName.isEmpty, stored.playlist == list.playlist { list.playlistName = stored.playlistName }
+        if !list.playlist.isEmpty, list.playlistName.isEmpty, let known = PlaylistNames.name(of: list.playlist) { list.playlistName = known }
         draft = list
-        guard store.save(list) else { problem = "7 of 7 lists. Remove one to add another."; return false }
+        guard store.save(list) else { problem = "7 of 7 lists. Archive or remove one to add another."; return false }
         problem = nil
+        store.fillPlaylistNames()
+        if list.isArchived {
+            store.say("\(list.name) was archived on another device. Your changes are saved; it stays in Archived.")
+            store.tidyArchivedCalendar()
+            return true
+        }
         if list.reminders, list.startMinute != nil {
             let store = store, runs = runs
             Task { @MainActor in
@@ -390,10 +409,11 @@ struct ListEditor: View {
         let store = store
         Task { @MainActor in
             let result = await CalendarSync.apply(list)
-            if result.eventID != list.calendarEventID, var now = store.lists.first(where: { $0.id == list.id }) {
-                now.calendarEventID = result.eventID
-                store.save(now)
-            }
+            // The list as it stands NOW — it may have been archived in the moment the calendar took (0.8): then
+            // the event's name is kept with the archived list and the event is taken out again at once.
+            guard var now = store.data.lists.first(where: { $0.id == list.id && !$0.isRemoved }) else { return }
+            if result.eventID != now.calendarEventID { now.calendarEventID = result.eventID; store.save(now) }
+            if now.isArchived { store.tidyArchivedCalendar(); return }
             if let p = result.problem { store.say(p) } else if list.inCalendar { store.say("\(list.name) is in your calendar.") }
         }
     }
@@ -402,13 +422,20 @@ struct ListEditor: View {
         guard save() else { return }
         let list = draft
         dismiss()
-        runs.start(list)
+        if !list.isArchived { runs.start(list) }   // an archived list never starts (the message says it is archived)
     }
 
     private func duplicate() {
-        guard store.lists.count < Limits.maxLists else { problem = "7 of 7 lists. Remove one to add another."; return }
+        guard store.lists.count < Limits.maxLists else { problem = "7 of 7 lists. Archive or remove one to add another."; return }
         guard save() else { return }
+        if draft.isArchived { dismiss(); return }   // archived on another device meanwhile: saved there, no copy
         guard store.duplicate(draft) != nil else { return }
+        dismiss()
+    }
+
+    /// 0.8: the list as it is saved goes to the archive (what was typed here and not saved is dropped, as with Cancel).
+    private func archiveList() {
+        store.archive(draft)
         dismiss()
     }
 

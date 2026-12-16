@@ -9,12 +9,15 @@ enum CalendarSync {
     private static var underTest: Bool { ProcessInfo.processInfo.arguments.contains("-uiTesting") }
     static let accessOff = "Calendar access is off. Allow it in Settings › Privacy › Calendars."
 
+    /// Calendar access is given already (asking nothing).
+    static var hasAccess: Bool { !underTest && EKEventStore.authorizationStatus(for: .event) == .fullAccess }
+
     /// Creates or updates the list's event, or removes it when the list is not (or can no longer be) in the calendar.
     /// Returns the identifier to keep in `calendarEventID`, and a sentence for the owner when it did not work.
     static func apply(_ list: BeastList) async -> (eventID: String?, problem: String?) {
         if underTest { return (list.inCalendar ? "test-event" : nil, nil) }
         let c = Schedule.calendar()
-        guard list.inCalendar, !list.isRemoved, let start = eventStart(list, c) else {
+        guard list.inCalendar, !list.isRemoved, !list.isArchived, let start = eventStart(list, c) else {
             // Not in the calendar: take the event away if there is one. On trouble the identifier is kept for a later try.
             if let problem = await remove(list) { return (list.calendarEventID, problem) }
             return (nil, nil)

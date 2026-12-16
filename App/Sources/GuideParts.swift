@@ -26,10 +26,11 @@ enum GuideParts {
             GuidePart(key: "lists", title: "Your lists", symbol: "list.number", tint: Look.rust, lines: [
                 "You keep up to seven lists, each in its own colour; a lock and Hard marks a hard list.",
                 "The next start sits at the bottom, above the + that asks how to make a new list.",
-                "Tap a list to change it; press and hold for Open, Duplicate or Send.",
+                "Tap a list to change it; press and hold for Open, Duplicate, Send or Archive.",
                 "Start runs it at once.",
                 "Drag a list to move it.",
                 "The gear, down at the right, opens Settings and the Log.",
+                "Archived (n), under the lists, opens the archived lists: Bring back or Remove.",
             ]),
             GuidePart(key: "chooser", title: "New list: five ways", symbol: "plus.circle.fill", tint: Look.blue, lines: [
                 "Empty list: type the tasks yourself.",
@@ -46,7 +47,8 @@ enum GuideParts {
                 "Drag the three lines to move a task.",
                 "To remove a task, tap its minutes and pick Remove task.",
                 "A line under a task, Takes you about 7 min, has a button to use the learned time.",
-                "Cancel leaves the list as it was; Save keeps it; Duplicate, Send and Remove list are at the bottom.",
+                "Cancel leaves the list as it was; Save keeps it; Duplicate, Send, Archive and Remove list are at the bottom.",
+                "Archive rests a list: off the front page, no reminders, no calendar event, not one of the seven.",
             ]),
             GuidePart(key: "list-2", title: "Time, repeat, reminders, Calendar", symbol: "alarm.fill", tint: Look.moss, lines: [
                 "Start time says when the list begins and when it ends.",
@@ -59,7 +61,9 @@ enum GuideParts {
             GuidePart(key: "while", title: "While it runs", symbol: "waveform", tint: Look.blue, lines: [
                 "Background sound: Rain, Drums, Ticking clock or Heartbeat; picking one plays 3 seconds.",
                 "It plays under your own music and goes quiet while the voice speaks.",
-                "Music: one of your playlists starts with the list, pauses with it and stops at the end.",
+                "Music: a Spotify playlist starts with the list, pauses with it and stops at the end.",
+                "To pick it: in Spotify copy the playlist's link, then tap Music and Paste.",
+                "On the iPhone, Spotify opens for a moment at the start and brings you back.",
                 "Hard mode: no Pause and no Skip; End still works.",
             ]),
             GuidePart(key: "run", title: "Beast Mode running", symbol: "flame.fill", tint: Look.maroon, lines: [
