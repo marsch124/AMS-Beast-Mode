@@ -14,6 +14,9 @@ final class BeastUITests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.buttons["newList"].waitForExistence(timeout: 10))
         app.buttons["newList"].tap()
+        // 0.7: the + asks how the list is made.
+        XCTAssertTrue(app.buttons["new-empty"].waitForExistence(timeout: 5))
+        app.buttons["new-empty"].tap()
         let name = app.textFields["listName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap(); name.typeText("Desk raid")

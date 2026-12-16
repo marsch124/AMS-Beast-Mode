@@ -11,6 +11,7 @@ struct ListsPage: View {
     @State private var showGuide = false
     @State private var showNews = false
     @State private var dragging: UUID?
+    @State private var choosing = false
 
     private var lists: [BeastList] { store.lists }
     private var full: Bool { lists.count >= Limits.maxLists }
@@ -43,6 +44,13 @@ struct ListsPage: View {
         .sheet(item: $editing) { list in
             ListEditor(list: list, isNew: !store.lists.contains { $0.id == list.id })
         }
+        .sheet(isPresented: $choosing) {
+            NewListChooser { draft in
+                // The chooser closes first; the list page opens right after (two sheets cannot swap in one step).
+                choosing = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { newList(from: draft) }
+            }
+        }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showHistory) { HistoryView() }
         .sheet(isPresented: $showGuide) { GuideView() }
@@ -54,6 +62,7 @@ struct ListsPage: View {
             case "list": editing = store.lists.first
             case "monthly": editing = store.lists.first { $0.isMonthly }
             case "new": newList()
+            case "chooser": choosing = true
             case "settings": showSettings = true
             case "log": showHistory = true
             case "guide": showGuide = true
@@ -88,7 +97,7 @@ struct ListsPage: View {
         TimelineView(.periodic(from: .now, by: 30)) { t in nextCard(now: t.date) }
         ZStack {
             if !full {
-                Button { newList() } label: {
+                Button { choosing = true } label: {
                     Image(systemName: "plus").font(.system(size: 30, weight: .black)).foregroundStyle(Look.ivory)
                         .frame(width: 60, height: 60).background(Paint.of(4).fill, in: Circle())
                 }.buttonStyle(.plain).accessibilityLabel("New list").accessibilityIdentifier("newList")
@@ -152,12 +161,15 @@ struct ListsPage: View {
         }.padding(.top, 4)
     }
 
-    private func newList() {
+    /// A new list in the list page: empty, or filled from a draft (0.7). Nothing is saved until Save there.
+    func newList(from draft: ListDraft? = nil) {
         guard !full else { store.say("7 of 7 lists. Remove one to add another."); return }
+        guard editing == nil else { return }
         // The first colour no other list has.
         let used = Set(lists.map(\.paint))
         let paint = (0..<Paint.all.count).first { !used.contains($0) } ?? 0
-        editing = BeastList(paint: paint, tasks: [BeastTask()])
+        editing = draft?.list(paint: paint) ?? BeastList(paint: paint, tasks: [BeastTask()])
+        if let d = draft, d.leftOut > 0 { store.say("A list holds 7 tasks: \(d.leftOut) left out.") }
     }
 }
 

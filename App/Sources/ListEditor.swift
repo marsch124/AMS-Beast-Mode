@@ -37,6 +37,7 @@ struct ListEditor: View {
                     tasksCard
                     timeCard
                     switchesCard
+                    extrasCard
                     if let problem { Text(problem).font(.subheadline.weight(.bold)).foregroundStyle(Look.maroon).accessibilityIdentifier("editorProblem") }
                     Button { saveAndStart() } label: { Label("START BEAST MODE", systemImage: "flame.fill") }
                         .buttonStyle(SlabButton(Paint.of(0), size: 22, height: 46)).accessibilityIdentifier("startFromEditor")
@@ -97,6 +98,10 @@ struct ListEditor: View {
                     .movable(task.id, dragging: $dragging, order: draft.tasks.map(\.id)) { from, to in
                         draft.tasks.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
                     }
+                // 0.7: what the app learned about this task's real time (nothing until it has run three times).
+                LearnedHint(list: draft, task: task) { m in
+                    if let at = draft.tasks.firstIndex(where: { $0.id == task.id }) { draft.tasks[at].minutes = m }
+                }
             }
             if draft.tasks.count < Limits.maxTasks {
                 Button { let t = BeastTask(); draft.tasks.append(t); focus = t.id } label: {
@@ -288,6 +293,31 @@ struct ListEditor: View {
                         Text("One event for this list, kept in step. Off = only the app reminds you.").font(.caption).foregroundStyle(Look.soft)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.tint(Paint.of(5).fill).toggleStyle(.switch).accessibilityIdentifier("inCalendar")
+            }
+        }.beastCard()
+    }
+
+    /// 0.7: what goes on while the list runs — its background sound, its music, hard mode.
+    private var extrasCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("While it runs").beastHeading(Look.blue)
+            HStack(spacing: 8) {
+                IconSquare(symbol: "waveform", fill: Look.blue, ink: Look.ivory)
+                Text("Background sound").font(.body.weight(.bold)).foregroundStyle(Look.text)
+                Spacer()
+                pickMenu("Sound", $draft.sound, BackSound.allCases.map { ($0.rawValue, $0.title) }, id: "listSound")
+            }
+            Divider()
+            PlaylistRow(playlist: $draft.playlist)
+            Divider()
+            HStack(spacing: 8) {
+                IconSquare(symbol: "lock.fill", fill: Look.maroon, ink: Look.ivory)
+                Toggle(isOn: $draft.hard) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Hard mode").font(.body.weight(.bold)).foregroundStyle(Look.text)
+                        Text("No Pause and no Skip while it runs. End still works.").font(.caption).foregroundStyle(Look.soft)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.tint(Look.maroon).toggleStyle(.switch).accessibilityIdentifier("hardMode")
             }
         }.beastCard()
     }

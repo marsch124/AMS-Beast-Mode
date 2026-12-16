@@ -37,16 +37,21 @@ final class RunCenter: ObservableObject {
         showing = true
         changed()
         Shout.shared.taskStarted(run?.current?.name ?? "")
+        if let r = run { RunListeners.all.forEach { $0.runStarted(r) } }
     }
 
     func done() { step(.done) }
-    func skip() { step(.skipped) }
+    /// Hard mode (0.7): no Skip.
+    func skip() { if run?.isHard == true { return }; step(.skipped) }
 
     private func step(_ outcome: TaskResult.Outcome) {
         guard var r = run else { return }
         r.finishStep(outcome, now: Date())
         run = r
-        if r.isFinished { end(); Shout.shared.listDone() } else { changed(); Shout.shared.taskStarted(run?.current?.name ?? "") }
+        if r.isFinished { end(completed: true); Shout.shared.listDone() } else {
+            changed(); Shout.shared.taskStarted(run?.current?.name ?? "")
+            RunListeners.all.forEach { $0.stepStarted(r, after: outcome) }
+        }
     }
 
     func pauseOrResume() {
@@ -54,6 +59,7 @@ final class RunCenter: ObservableObject {
         if r.isPaused { r.resume(Date()) } else { r.pause(Date()) }
         run = r
         changed()
+        RunListeners.all.forEach { $0.runChanged(r) }
     }
 
     func addMinute() {
@@ -61,6 +67,7 @@ final class RunCenter: ObservableObject {
         r.addMinutes(1)
         run = r
         changed()
+        RunListeners.all.forEach { $0.runChanged(r) }
     }
 
     /// Ends it now: the tasks left count as skipped, and what was done is kept.
@@ -69,11 +76,11 @@ final class RunCenter: ObservableObject {
         guard var r = run else { return }
         while !r.isFinished { r.finishStep(.skipped, now: Date()) }
         run = r
-        end()
+        end(completed: false)
         if !showSummary { finished = nil }
     }
 
-    private func end() {
+    private func end(completed: Bool) {
         Shout.shared.stop()
         guard let r = run else { return }
         let record = r.record(endedAt: Date())
@@ -82,6 +89,7 @@ final class RunCenter: ObservableObject {
         run = nil
         showing = false
         changed()
+        RunListeners.all.forEach { $0.runEnded(record, completed: completed) }
     }
 
     /// After every change: keep it, re-plan the "time is up" alarm, refresh the Lock Screen clock.

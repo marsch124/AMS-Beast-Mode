@@ -55,17 +55,24 @@ public struct BeastList: Identifiable, Equatable, Sendable {
     public var changedAt: Date
     /// Set when the list was removed; the record stays so other devices learn of it.
     public var removedAt: Date?
+    /// 0.7: the background sound while this list runs — a `BackSound` name; "" = none.
+    public var sound: String
+    /// 0.7: hard mode — no Pause and no Skip while this list runs.
+    public var hard: Bool
+    /// 0.7: the name of the music playlist that starts with this list; "" = none.
+    public var playlist: String
 
     public init(id: UUID = UUID(), name: String = "", paint: Int = 0, tasks: [BeastTask] = [], startMinute: Int? = nil,
                 day: String? = nil, weekdays: [Int] = [], everyWeeks: Int = 1, weekAnchor: String? = nil,
                 monthDay: Int? = nil, monthWeek: Int? = nil, monthWeekday: Int? = nil,
                 inCalendar: Bool = false, calendarEventID: String? = nil, reminders: Bool = true, order: Int = 0,
-                changedAt: Date = Date(), removedAt: Date? = nil) {
+                changedAt: Date = Date(), removedAt: Date? = nil, sound: String = "", hard: Bool = false, playlist: String = "") {
         self.id = id; self.name = name; self.paint = paint; self.tasks = tasks; self.startMinute = startMinute
         self.day = day; self.weekdays = weekdays; self.everyWeeks = everyWeeks; self.weekAnchor = weekAnchor
         self.monthDay = monthDay; self.monthWeek = monthWeek; self.monthWeekday = monthWeekday
         self.inCalendar = inCalendar; self.calendarEventID = calendarEventID; self.reminders = reminders
         self.order = order; self.changedAt = changedAt; self.removedAt = removedAt
+        self.sound = sound; self.hard = hard; self.playlist = playlist
     }
 
     public var totalMinutes: Int { tasks.reduce(0) { $0 + $1.minutes } }
@@ -98,10 +105,15 @@ public struct RunRecord: Identifiable, Equatable, Sendable {
     public var results: [TaskResult]
     public var changedAt: Date
     public var removedAt: Date?
+    /// 0.7: the file name of the proof photo taken at the end (in the app's "Photos" folder); nil = none.
+    public var photo: String?
+    /// 0.7: it was run in hard mode (no Pause, no Skip).
+    public var hard: Bool
     public init(id: UUID = UUID(), listID: UUID, listName: String, paint: Int, startedAt: Date, endedAt: Date,
-                results: [TaskResult], changedAt: Date = Date(), removedAt: Date? = nil) {
+                results: [TaskResult], changedAt: Date = Date(), removedAt: Date? = nil, photo: String? = nil, hard: Bool = false) {
         self.id = id; self.listID = listID; self.listName = listName; self.paint = paint; self.startedAt = startedAt
         self.endedAt = endedAt; self.results = results; self.changedAt = changedAt; self.removedAt = removedAt
+        self.photo = photo; self.hard = hard
     }
     public var plannedSeconds: Int { results.reduce(0) { $0 + $1.plannedSeconds } }
     public var actualSeconds: Int { results.reduce(0) { $0 + $1.actualSeconds } }

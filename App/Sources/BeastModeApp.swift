@@ -12,8 +12,10 @@ struct BeastModeApp: App {
         StoreDrill.runIfAsked()     // "-storeDrill:<result file>": runs the saving code against real files, then quits
         #endif
         let s = Store()
+        let center = RunCenter(store: s)
         _store = StateObject(wrappedValue: s)
-        _runs = StateObject(wrappedValue: RunCenter(store: s))
+        _runs = StateObject(wrappedValue: center)
+        AppHandles.store = s; AppHandles.runs = center
         Reminders.shared.start()
     }
 
@@ -88,6 +90,8 @@ struct RootView: View {
                     .transition(.opacity)
                     .zIndex(10)
             }
+            // 0.7: the beast that pops up now and then, over everything but the opening screen.
+            BeastPeekLayer().zIndex(5).allowsHitTesting(false)
         }
         .animation(.snappy(duration: 0.25), value: runs.showing)
         .animation(.snappy(duration: 0.25), value: runs.finished?.id)

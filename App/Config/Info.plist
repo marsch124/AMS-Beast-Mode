@@ -6,6 +6,21 @@
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
 	<string>Beast Mode</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Beast Mode list</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.schabbauer.beastlist</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIconName</key>
@@ -39,14 +54,30 @@
 	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Beast Mode asks the Music app for your playlists and starts the one a list is set to.</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>Beast Mode shows your playlists so that a list can start one of them.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Beast Mode puts a list in your calendar when you switch on "Show in Calendar" for it, and keeps that one event in step when you change the list.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Beast Mode takes a photo of a paper list to read its tasks, and a proof photo at the end of a list when you want one.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Beast Mode listens when you talk a new list in, and while a list runs for "Beast, done", "Beast, skip" and "Beast, one more minute".</string>
 	<key>NSMotionUsageDescription</key>
 	<string>With AirPods on, Beast Mode reads how your head moves so that a double nod ticks the running task as done.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Beast Mode turns what you say into the tasks of a new list, and into Done, Skip and One more minute while a list runs. The words are worked out on this device.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UIFileSharingEnabled</key>
 	<false/>
 	<key>UILaunchScreen</key>
@@ -57,6 +88,27 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.content</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Beast Mode list</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.schabbauer.beastlist</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>beastlist</string>
+				</array>
+			</dict>
+		</dict>
 	</array>
 </dict>
 </plist>

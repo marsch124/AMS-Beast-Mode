@@ -14,8 +14,8 @@ settings:
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
     # The version lives here only; the Info.plist reads it from these two.
-    MARKETING_VERSION: "0.6.4"
-    CURRENT_PROJECT_VERSION: "11"
+    MARKETING_VERSION: "0.7"
+    CURRENT_PROJECT_VERSION: "12"
 packages:
   BeastCore:
     path: Core
@@ -49,6 +49,13 @@ targets:
         com.apple.security.personal-information.calendars: true
         # 0.6.1: PARAGON's shared box, where notes wait for PARAGON's Inbox (the Mac spells it with the Team ID: own file).
         com.apple.security.application-groups: [group.com.schabbauer.amspara]
+        # 0.7 (the Mac needs these spelled out; the iPhone ignores them): the microphone for talking a list in and
+        # for voice commands, a picture file the owner picks, and starting a playlist in the Music app.
+        com.apple.security.device.audio-input: true
+        com.apple.security.files.user-selected.read-only: true
+        com.apple.security.automation.apple-events: true
+        com.apple.security.scripting-targets:
+          com.apple.Music: [com.apple.Music.playback, com.apple.Music.library.read]
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: App/Config/App-macOS.entitlements
@@ -80,6 +87,27 @@ targets:
         NSMotionUsageDescription: With AirPods on, Beast Mode reads how your head moves so that a double nod ticks the running task as done.
         NSCalendarsFullAccessUsageDescription: Beast Mode puts a list in your calendar when you switch on "Show in Calendar" for it, and keeps that one event in step when you change the list.
         NSSupportsLiveActivities: true
+        # 0.7
+        NSMicrophoneUsageDescription: 'Beast Mode listens when you talk a new list in, and while a list runs for "Beast, done", "Beast, skip" and "Beast, one more minute".'
+        NSSpeechRecognitionUsageDescription: Beast Mode turns what you say into the tasks of a new list, and into Done, Skip and One more minute while a list runs. The words are worked out on this device.
+        NSCameraUsageDescription: Beast Mode takes a photo of a paper list to read its tasks, and a proof photo at the end of a list when you want one.
+        NSAppleMusicUsageDescription: Beast Mode shows your playlists so that a list can start one of them.
+        NSAppleEventsUsageDescription: Beast Mode asks the Music app for your playlists and starts the one a list is set to.
+        # The background sound and the call-outs go on with the screen dark.
+        UIBackgroundModes: [audio]
+        # A list sent by a friend, as a small ".beastlist" file that opens in Beast Mode.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.schabbauer.beastlist
+            UTTypeDescription: Beast Mode list
+            UTTypeConformsTo: [public.data, public.content]
+            UTTypeTagSpecification:
+              public.filename-extension: [beastlist]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Beast Mode list
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes: [com.schabbauer.beastlist]
+        LSSupportsOpeningDocumentsInPlace: true
         CFBundleURLTypes:
           - CFBundleURLName: com.schabbauer.AMSBeastMode
             CFBundleURLSchemes: [amsbeastmode]

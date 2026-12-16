@@ -23,9 +23,15 @@ public struct ActiveRun: Codable, Equatable, Sendable {
     /// When the task that is on began (moved later by every pause).
     public var stepStartedAt: Date
     public var pausedAt: Date?
+    /// 0.7, taken from the list at the start. Optional so a run saved by an older version still reads.
+    public var hard: Bool?
+    public var sound: String?
+    public var playlist: String?
+    public var isHard: Bool { hard ?? false }
 
     public init(list: BeastList, now: Date) {
         id = UUID(); listID = list.id; listName = list.name; paint = list.paint; startedAt = now
+        hard = list.hard; sound = list.sound; playlist = list.playlist
         steps = list.tasks.map { Step(name: $0.name, plannedSeconds: max($0.minutes, 1) * 60) }
         index = 0; stepStartedAt = now; pausedAt = nil
     }
@@ -77,7 +83,7 @@ public struct ActiveRun: Codable, Equatable, Sendable {
         pausedAt = nil
     }
 
-    public mutating func pause(_ now: Date) { if pausedAt == nil, !isFinished { pausedAt = now } }
+    public mutating func pause(_ now: Date) { if pausedAt == nil, !isFinished, !isHard { pausedAt = now } }
     public mutating func resume(_ now: Date) {
         guard let p = pausedAt else { return }
         stepStartedAt = stepStartedAt.addingTimeInterval(now.timeIntervalSince(p))
@@ -93,7 +99,7 @@ public struct ActiveRun: Codable, Equatable, Sendable {
     public func record(endedAt: Date) -> RunRecord {
         RunRecord(id: id, listID: listID, listName: listName, paint: paint, startedAt: startedAt, endedAt: endedAt,
                   results: steps.map { TaskResult(name: $0.name, plannedSeconds: $0.plannedSeconds, actualSeconds: $0.actualSeconds ?? 0, outcome: $0.outcome ?? .skipped) },
-                  changedAt: endedAt)
+                  changedAt: endedAt, hard: isHard)
     }
 
     /// "07:42" for a count of seconds (also over an hour: "1:02:05").

@@ -22,7 +22,7 @@ extension BeastTask: Codable {
 extension BeastList: Record {
     public static var kindName: String { "List" }
     enum CodingKeys: String, CodingKey {
-        case id, name, paint, tasks, startMinute, day, weekdays, everyWeeks, weekAnchor, monthDay, monthWeek, monthWeekday, inCalendar, calendarEventID, reminders, order, changedAt, removedAt
+        case id, name, paint, tasks, startMinute, day, weekdays, everyWeeks, weekAnchor, monthDay, monthWeek, monthWeekday, inCalendar, calendarEventID, reminders, order, changedAt, removedAt, sound, hard, playlist
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -34,11 +34,13 @@ extension BeastList: Record {
                   inCalendar: try c.get(.inCalendar, false), calendarEventID: try c.opt(.calendarEventID),
                   reminders: try c.get(.reminders, true), order: try c.get(.order, 0),
                   // No stamp in the file: older than anything, so it never wins a merge by accident.
-                  changedAt: try c.get(.changedAt, .distantPast), removedAt: try c.opt(.removedAt))
+                  changedAt: try c.get(.changedAt, .distantPast), removedAt: try c.opt(.removedAt),
+                  sound: try c.get(.sound, ""), hard: try c.get(.hard, false), playlist: try c.get(.playlist, ""))
     }
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(id, forKey: .id); try c.encode(name, forKey: .name); try c.encode(paint, forKey: .paint)
+        try c.encode(sound, forKey: .sound); try c.encode(hard, forKey: .hard); try c.encode(playlist, forKey: .playlist)
         try c.encode(tasks, forKey: .tasks); try c.encodeIfPresent(startMinute, forKey: .startMinute)
         try c.encodeIfPresent(day, forKey: .day); try c.encode(weekdays, forKey: .weekdays)
         try c.encode(everyWeeks, forKey: .everyWeeks); try c.encodeIfPresent(weekAnchor, forKey: .weekAnchor)
@@ -57,7 +59,7 @@ extension BeastList: Record {
 
 extension RunRecord: Record {
     public static var kindName: String { "Beast Mode" }
-    enum CodingKeys: String, CodingKey { case id, listID, listName, paint, startedAt, endedAt, results, changedAt, removedAt }
+    enum CodingKeys: String, CodingKey { case id, listID, listName, paint, startedAt, endedAt, results, changedAt, removedAt, photo, hard }
     private static let noList = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -65,16 +67,18 @@ extension RunRecord: Record {
                   listID: try c.get(.listID, RunRecord.noList), listName: try c.get(.listName, ""), paint: try c.get(.paint, 0),
                   startedAt: try c.get(.startedAt, .distantPast), endedAt: try c.get(.endedAt, .distantPast),
                   results: try c.get(.results, []),
-                  changedAt: try c.get(.changedAt, .distantPast), removedAt: try c.opt(.removedAt))
+                  changedAt: try c.get(.changedAt, .distantPast), removedAt: try c.opt(.removedAt),
+                  photo: try c.opt(.photo), hard: try c.get(.hard, false))
     }
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(id, forKey: .id); try c.encode(listID, forKey: .listID); try c.encode(listName, forKey: .listName)
         try c.encode(paint, forKey: .paint); try c.encode(startedAt, forKey: .startedAt); try c.encode(endedAt, forKey: .endedAt)
         try c.encode(results, forKey: .results)
+        try c.encodeIfPresent(photo, forKey: .photo); try c.encode(hard, forKey: .hard)
         try c.encode(changedAt, forKey: .changedAt); try c.encodeIfPresent(removedAt, forKey: .removedAt)
     }
     public var blanked: RunRecord {
-        RunRecord(id: id, listID: listID, listName: "", paint: 0, startedAt: startedAt, endedAt: endedAt, results: [], changedAt: changedAt, removedAt: removedAt)
+        RunRecord(id: id, listID: listID, listName: "", paint: 0, startedAt: startedAt, endedAt: endedAt, results: [], changedAt: changedAt, removedAt: removedAt, photo: photo)
     }
 }

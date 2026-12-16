@@ -16,6 +16,7 @@ struct SettingsView: View {
             helpCard
             remindersCard
             shoutCard
+            beastCard
             nodCard
             SettingsICloudCard()
             SettingsCopiesCard()
@@ -84,6 +85,9 @@ struct SettingsView: View {
 
     @AppStorage(Shout.settingKey) private var shoutQuotes = true
     @AppStorage(Shout.happyKey) private var happyTones = true
+    @AppStorage(Prefs.callOutsKey) private var callOuts = true
+    @AppStorage(Prefs.voiceCommandsKey) private var voiceCommands = true
+    @AppStorage(Prefs.beastPopsKey) private var beastPops = true
     private var shoutCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Voice").beastHeading(Look.ochre)
@@ -104,6 +108,39 @@ struct SettingsView: View {
                         Text("Four rising notes when the whole list is done.").font(.caption).foregroundStyle(Look.soft)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.tint(Look.ochre).toggleStyle(.switch).accessibilityIdentifier("settings.happy")
+            }
+            HStack(spacing: 8) {
+                IconSquare(symbol: "megaphone.fill", fill: Look.ochre, ink: Look.soot)
+                Toggle(isOn: $callOuts) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Call-outs").font(.body.weight(.bold)).foregroundStyle(Look.text)
+                        Text("The voice says \u{201C}Halfway\u{201D} and \u{201C}One minute left\u{201D}.").font(.caption).foregroundStyle(Look.soft)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.tint(Look.ochre).toggleStyle(.switch).accessibilityIdentifier("settings.callOuts")
+            }
+            HStack(spacing: 8) {
+                IconSquare(symbol: "mic.fill", fill: Look.ochre, ink: Look.soot)
+                Toggle(isOn: $voiceCommands) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Voice commands").font(.body.weight(.bold)).foregroundStyle(Look.text)
+                        Text("While a list runs, say \u{201C}Beast, done\u{201D}, \u{201C}Beast, skip\u{201D} or \u{201C}Beast, one more minute\u{201D}. Asks for the microphone the first time.").font(.caption).foregroundStyle(Look.soft)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.tint(Look.ochre).toggleStyle(.switch).accessibilityIdentifier("settings.voiceCommands")
+            }
+        }.beastCard()
+    }
+
+    private var beastCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("The beast").beastHeading(Look.orange)
+            HStack(spacing: 8) {
+                IconSquare(symbol: "pawprint.fill", fill: Look.orange, ink: Look.soot)
+                Toggle(isOn: $beastPops) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("The beast pops up").font(.body.weight(.bold)).foregroundStyle(Look.text)
+                        Text("Now and then: a nod after a task, a yawn on a long pause, a roar at the end.").font(.caption).foregroundStyle(Look.soft)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.tint(Look.orange).toggleStyle(.switch).accessibilityIdentifier("settings.beastPops")
             }
         }.beastCard()
     }
