@@ -51,7 +51,7 @@ enum GuideParts {
                 "1 MIN gives the task one more minute.",
                 "End asks once (End or Continue), then goes back to the front page.",
                 "PARAGON sends a note with the list and task to PARAGON's Inbox; PARAGON stays closed.",
-                "As each task starts, a voice shouts a quote (Settings can turn it off).",
+                "As each task starts, a voice says its name and shouts a quote (Settings can turn it off).",
                 "Pause stops the clock; 1 min adds one minute; Skip moves on.",
                 "PARAGON: write a thought down and send it to PARAGON's Inbox.",
                 "At the bottom: the next task and when it all ends.",

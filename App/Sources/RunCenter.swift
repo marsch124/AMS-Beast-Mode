@@ -36,7 +36,7 @@ final class RunCenter: ObservableObject {
         run = ActiveRun(list: list, now: Date())
         showing = true
         changed()
-        Shout.shared.taskStarted()
+        Shout.shared.taskStarted(run?.current?.name ?? "")
     }
 
     func done() { step(.done) }
@@ -46,7 +46,7 @@ final class RunCenter: ObservableObject {
         guard var r = run else { return }
         r.finishStep(outcome, now: Date())
         run = r
-        if r.isFinished { end() } else { changed(); Shout.shared.taskStarted() }
+        if r.isFinished { end() } else { changed(); Shout.shared.taskStarted(run?.current?.name ?? "") }
     }
 
     func pauseOrResume() {

@@ -19,9 +19,9 @@ final class Shout: NSObject, AVSpeechSynthesizerDelegate {
         voice.delegate = self
     }
 
-    func taskStarted() {
+    func taskStarted(_ task: String) {
         guard Self.wanted, !ProcessInfo.processInfo.arguments.contains("-uiTesting") else { return }
-        let line = bag.next()
+        let line = QuoteBag.spoken(task: task, quote: bag.next())
         #if os(iOS)
         let s = AVAudioSession.sharedInstance()
         try? s.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])

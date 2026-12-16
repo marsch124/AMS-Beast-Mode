@@ -14,6 +14,14 @@ public struct QuoteBag: Sendable {
         "I don't stop when I'm tired. I stop when I'm done.",
     ]
 
+    /// 0.6.3: what is said when a task starts — the task's name first, then the shout: "Make the bed. Stay hard!"
+    public static func spoken(task: String, quote: String) -> String {
+        var name = task.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return quote }
+        if let last = name.last, !".!?".contains(last) { name += "." }
+        return "\(name) \(quote)"
+    }
+
     private var left: [String] = []
     private var last: String?
 

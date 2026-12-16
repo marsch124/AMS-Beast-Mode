@@ -91,7 +91,7 @@ struct SettingsView: View {
                 Toggle(isOn: $shoutQuotes) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Shout at each task").font(.body.weight(.bold)).foregroundStyle(Look.text)
-                        Text("A quote read out loud as each task starts, in random order.").font(.caption).foregroundStyle(Look.soft)
+                        Text("As each task starts: its name, then a quote, in random order.").font(.caption).foregroundStyle(Look.soft)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.tint(Look.ochre).toggleStyle(.switch).accessibilityIdentifier("settings.shout")
             }

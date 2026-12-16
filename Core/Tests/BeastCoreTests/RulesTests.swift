@@ -89,6 +89,13 @@ final class QuoteBagTests: XCTestCase {
         let second = bag.next(shuffle: { _ in Array(first.reversed()) })   // would open with the last one heard
         XCTAssertNotEqual(second, first.last)
     }
+
+    /// The task's name comes first, then the shout; no name = only the shout.
+    func testTheTaskNameIsSaidFirst() {
+        XCTAssertEqual(QuoteBag.spoken(task: " Make the bed ", quote: "Stay hard!"), "Make the bed. Stay hard!")
+        XCTAssertEqual(QuoteBag.spoken(task: "Go!", quote: "Stay hard!"), "Go! Stay hard!")
+        XCTAssertEqual(QuoteBag.spoken(task: "", quote: "Stay hard!"), "Stay hard!")
+    }
 }
 
 final class ParagonLineTests: XCTestCase {
