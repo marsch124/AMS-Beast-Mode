@@ -119,3 +119,27 @@ final class ArchiveAfterRunUITests: XCTestCase {
         XCTAssertFalse(app.buttons["archivedOpen"].exists)
     }
 }
+
+/// 0.10: Run again — an archived one-day list gets a new day on its page, and Save brings it back.
+final class RunAgainUITests: XCTestCase {
+    func testRunAgainBringsTheListBack() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-sample", "-archivedOne"]   // one invented archived one-off (one day, 18:00)
+        app.launch()
+        XCTAssertTrue(app.buttons["archivedOpen"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["listCount"].label, "4 of 7 lists")
+        app.buttons["archivedOpen"].tap()
+        XCTAssertTrue(app.buttons["runAgain"].waitForExistence(timeout: 5))
+        app.buttons["runAgain"].tap()
+
+        // Its page, as a draft: today or tomorrow at 18:00, whatever the hour of this test. Save brings it back.
+        XCTAssertTrue(app.staticTexts["editorTitle"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["editorTitle"].label, "RUN AGAIN")
+        XCTAssertFalse(app.buttons["startFromEditor"].exists)
+        app.buttons["editorSave"].tap()
+
+        XCTAssertTrue(app.buttons["list-Before a trip"].waitForExistence(timeout: 8))
+        XCTAssertEqual(app.staticTexts["listCount"].label, "5 of 7 lists")
+        XCTAssertFalse(app.buttons["archivedOpen"].exists)
+    }
+}

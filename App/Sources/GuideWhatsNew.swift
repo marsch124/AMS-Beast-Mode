@@ -6,6 +6,30 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.10", date: "16 Dec 2026", groups: [
+            WhatsNewGroup(title: "Next song", symbol: "forward.fill", lines: [
+                "New on the run screen: a small button Next song, to the right of the song line. It jumps to the next song of the playlist. Before, you had to open Spotify to change the song.",
+                "The button is there only while the song line shows: this list's Spotify music plays, and the list is not paused.",
+                "Mac: the key is M. It is in the All keys window (⇧⌘?), under In a running Beast Mode.",
+                "If Spotify cannot be reached, the line Spotify did not skip to the next song shows for 6 seconds. The music plays on, and the song line comes back by itself.",
+                "If you skip the last song and the music stops, the line The playlist has ended shows.",
+                "Spotify is never opened for this button. The task and its clock are not touched: Skip (the task) and Next song (the music) are two different buttons with two different marks.",
+            ]),
+            WhatsNewGroup(title: "Run again", symbol: "arrow.clockwise", lines: [
+                "New on the Archived page: a button Run again on a new day, on lists that were set for one day with a start time. Before, you could only bring such a list back with its old day, and then change the day by hand.",
+                "It opens the list's page with the day already set to the next possible one at its time: today if that time is still ahead, else tomorrow. You can change the day, the time and anything else.",
+                "Save brings the list back to the front page with the new day, as the last list. Cancel leaves it in Archived, unchanged.",
+                "Repeating lists and lists without a start time do not have the button: for them Bring back is enough.",
+                "A start in the past is never saved: if the page stood open past its time, the day moves on by itself; a day you picked yourself that is already past is refused with a plain line.",
+                "With 7 lists on the front page it is refused with the usual line: archive or remove one there first.",
+                "As with Bring back: its reminders are planned again and, when Show in Calendar is on, it gets its calendar event for the new day.",
+                "The file format is unchanged (4): no need to update both devices at the same moment.",
+            ]),
+            WhatsNewGroup(title: "How it works", symbol: "questionmark.circle.fill", lines: [
+                "While it runs: Next song is added. Your lists: Run again is added. On the Mac: keys: M is added.",
+                "Signs in this app: two arrows forward (Next song) and the round arrow (Run again) are new.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.9", date: "16 Dec 2026", groups: [
             WhatsNewGroup(title: "Now playing", symbol: "headphones", lines: [
                 "New on the run screen: a small line with headphones shows the song and the artist that Spotify plays, such as Iron Morning · The Invented Band. Before, the run screen did not say what was playing.",

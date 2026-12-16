@@ -304,6 +304,44 @@ extension SpotifyRemote: SPTAppRemotePlayerStateDelegate {
         })
     }
 
+    /// 0.10: Next song. Only over a link that is up (the song line shows only then); no link is made for it.
+    func next(for run: UUID) {
+        guard remote.isConnected, let player = remote.playerAPI else { Music.shared.nextAnswered(ok: false, for: run); return }
+        player.skip(toNext: { [weak self] _, error in
+            Task { @MainActor in
+                guard let self else { return }
+                guard error == nil else {
+                    // The link was dead after all, as in `send`: drop it, so no stale song stays on screen.
+                    if self.remote.isConnected { self.remote.disconnect() }
+                    self.connected = false
+                    Music.shared.spotifyPlays(track: nil, artist: nil, paused: true, context: nil)
+                    Music.shared.nextAnswered(ok: false, for: run)
+                    return
+                }
+                Music.shared.nextAnswered(ok: true, for: run)
+                // Spotify tells the new song by itself. Asked once more — and if nothing plays now, the playlist is over.
+                // Looked at twice (1.2 s and 4 s after the skip): a Spotify that is only slow to load is not "ended".
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                guard await self.nothingPlays() else { return }
+                try? await Task.sleep(nanoseconds: 2_800_000_000)
+                if await self.nothingPlays() { Music.shared.playlistEnded(for: run) }
+            }
+        })
+    }
+
+    /// Asks Spotify now: true only when it answers that it is paused. (No link or no answer: not known, so false.)
+    private func nothingPlays() async -> Bool {
+        guard remote.isConnected, let player = remote.playerAPI else { return false }
+        return await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+            player.getPlayerState { [weak self] state, _ in
+                guard let state = state as? SPTAppRemotePlayerState else { c.resume(returning: false); return }
+                let facts = Self.facts(state)
+                c.resume(returning: facts.paused)
+                Task { @MainActor in self?.tell(facts) }
+            }
+        }
+    }
+
     /// Asks once what plays now (when the link comes up, and after a Resume went through).
     func refreshPlayer() {
         guard remote.isConnected, let player = remote.playerAPI else { return }

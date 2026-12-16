@@ -4,11 +4,16 @@ import BeastCore
 /// 0.8: the archived lists. An archived list is off the front page, has no reminders, no calendar event and no
 /// Siri start, and is not one of the seven. Each can be brought back (when fewer than seven lists are on the
 /// front page) or removed. Every change here happens at once, so the page has Done only (Escape on the Mac).
+/// 0.10: a one-off list (one day, a start time) also has Run again: its page opens with a new day, and Save there
+/// brings it back.
 struct ArchivedPage: View {
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var removing: BeastList?
+    @State private var lastAgain: UUID?
     @State private var problem: String?
+    /// 0.10: Run again — the archived one-off as a draft with its next possible day, open in the list page.
+    @State private var again: BeastList?
 
     private var full: Bool { store.data.isFull }
     private static let fullLine = "7 of 7 lists on the front page. Archive or remove one there before you bring a list back."
@@ -51,7 +56,9 @@ struct ArchivedPage: View {
             Button("Cancel", role: .cancel) {}
         } message: { Text("The list goes for good. Beast Modes you already ran stay in the log.") }
         // The last one left the archive: nothing more to do here.
-        .onChange(of: store.archived.count) { _, n in if n == 0 { dismiss() } }
+        // (While Run again's page is open, its closing decides — two pages must not close at the same moment.)
+        .onChange(of: store.archived.count) { _, n in if n == 0, again == nil { dismiss() } }
+        .sheet(item: $again, onDismiss: ranAgain) { list in ListEditor(list: list, isNew: false, runAgain: true) }
         .onChange(of: full) { _, _ in problem = nil }
     }
 
@@ -71,6 +78,10 @@ struct ArchivedPage: View {
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine).accessibilityIdentifier("archived-\(list.name)")
+            if ArchiveRule.canRunAgain(list) {
+                Button { runAgain(list) } label: { Label("Run again on a new day", systemImage: "arrow.clockwise") }
+                    .buttonStyle(SlabButton(Paint.of(5), size: 17, height: 36)).accessibilityIdentifier("runAgain")
+            }
             HStack(spacing: 6) {
                 Button { bringBack(list) } label: { Label("Bring back", systemImage: "arrow.uturn.backward") }
                     .buttonStyle(SlabButton(Paint.of(2), size: 17, height: 36)).accessibilityIdentifier("bringBack-\(list.name)")
@@ -85,6 +96,26 @@ struct ArchivedPage: View {
         guard !full else { problem = Self.fullLine; return }
         problem = nil
         store.bringBack(list)
+    }
+
+    /// Run again: the list's page as a draft, its day set to the next possible one at its time (today while that
+    /// time is still ahead). Nothing is changed until Save there.
+    private func runAgain(_ list: BeastList) {
+        guard !store.needsUpdate else { problem = "Update this device first."; return }
+        guard !full else { problem = Self.fullLine; return }
+        problem = nil
+        var draft = list
+        draft.archivedAt = nil
+        draft.day = ArchiveRule.nextDay(minute: list.startMinute ?? 0, now: Date(), Schedule.calendar())
+        lastAgain = list.id
+        again = draft
+    }
+
+    /// Run again's page closed. Saved: the list is on the front page now, so this page closes too and shows it.
+    private func ranAgain() {
+        if let id = lastAgain, store.lists.contains(where: { $0.id == id }) { dismiss() }
+        else if store.archived.isEmpty { dismiss() }
+        lastAgain = nil
     }
 
     private func remove(_ list: BeastList) {

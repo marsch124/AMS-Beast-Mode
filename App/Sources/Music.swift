@@ -50,8 +50,42 @@ final class Music: ObservableObject, RunListener {
         // When it shows and what it says is a rule of its own (BeastCore, tested).
         let line = NowPlayingRule.line(track: track, artist: artist, musicStarted: currentRun != nil && played == currentRun,
                                        runPaused: wasPaused, spotifyPaused: paused, context: context, playlist: uri)
+        if line != nil, problem == Self.endedLine { problem = nil }   // music plays after all: the line was wrong, or is over
         if nowPlaying != line { nowPlaying = line }
     }
+
+    /// 0.10: "Next song" — only while the song line shows. Pictures and tests never touch Spotify.
+    func nextSong() {
+        guard !Prefs.quiet, let id = currentRun, nowPlaying != nil, problem == nil else { return }
+        MusicBox.next(for: id)
+    }
+
+    /// Spotify's answer to Next song. Yes: the new song is asked for. No: the trouble line, for 6 seconds
+    /// (nothing is broken — the music plays on — so the song line comes back by itself).
+    func nextAnswered(ok: Bool, why: String? = nil, for run: UUID) {
+        guard run == currentRun else { return }
+        if ok {
+            #if os(macOS)
+            askNowPlaying(for: run, after: 700_000_000)
+            #endif
+            return
+        }
+        let line = why ?? "Spotify did not skip to the next song."
+        problem = line; canRetry = false
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            if let self, self.currentRun == run, self.problem == line { self.problem = nil }
+        }
+    }
+
+    /// After Next song nothing plays any more: the last song of the playlist was skipped. Said plainly; the line
+    /// stays (it is true until the run ends or is paused and resumed). Not while the run itself is paused.
+    func playlistEnded(for run: UUID) {
+        guard run == currentRun, !wasPaused, problem == nil else { return }
+        if nowPlaying != nil { nowPlaying = nil }
+        problem = Self.endedLine; canRetry = false
+    }
+    private static let endedLine = "The playlist has ended."
 
     private func hideNowPlaying() { if !Prefs.quiet, nowPlaying != nil { nowPlaying = nil } }
 
@@ -389,6 +423,28 @@ enum MusicBox {
             let r = await run("if \(app) is running then tell \(app) to pause")
             if r.error == notPermitted { Music.shared.tell(notAllowed, canRetry: false, for: runID) }
             else if r.error != nil, await isPlaying() { Music.shared.tell(notPaused, canRetry: false, for: runID) }
+        }
+        #endif
+    }
+
+    /// 0.10: the next song of what plays. Spotify is never opened for it.
+    @MainActor static func next(for runID: UUID) {
+        #if os(iOS)
+        SpotifyRemote.shared.next(for: runID)
+        #else
+        Task { @MainActor in
+            let r = await run("if \(app) is running then\ntell \(app) to next track\nreturn true\nend if\nreturn false")
+            if r.error == notPermitted { Music.shared.nextAnswered(ok: false, why: notAllowed, for: runID) }
+            else {
+                let ok = r.error == nil && r.result?.booleanValue == true
+                Music.shared.nextAnswered(ok: ok, for: runID)
+                guard ok else { return }
+                // Looked at twice (1.2 s and 4 s after the skip): a Spotify that is only slow to load is not "ended".
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                guard !(await isPlaying()) else { return }
+                try? await Task.sleep(nanoseconds: 2_800_000_000)
+                if !(await isPlaying()) { Music.shared.playlistEnded(for: runID) }   // the last song was skipped
+            }
         }
         #endif
     }

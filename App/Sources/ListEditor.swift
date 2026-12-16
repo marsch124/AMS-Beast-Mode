@@ -17,8 +17,14 @@ struct ListEditor: View {
     @State private var mode: RepeatMode
     @State private var byWeekday: Bool
     let isNew: Bool
+    /// 0.10: opened by Run again on the Archived page — an archived one-off as a draft with a new day. Save brings
+    /// it back to the front page; Cancel leaves it archived, untouched.
+    let runAgain: Bool
+    /// The day was picked by hand on this page (then Save never moves it by itself).
+    @State private var dayPicked = false
 
-    init(list: BeastList, isNew: Bool) {
+    init(list: BeastList, isNew: Bool, runAgain: Bool = false) {
+        self.runAgain = runAgain
         _draft = State(initialValue: list)
         _mode = State(initialValue: list.isMonthly ? .monthly : (list.weekdays.isEmpty ? .never : .weekly))
         _byWeekday = State(initialValue: list.monthDay == nil && list.monthWeek != nil)
@@ -34,15 +40,22 @@ struct ListEditor: View {
             topBar
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
+                    if runAgain {
+                        Label("Pick its day and time. Save brings the list back from Archived; Cancel leaves it there.", systemImage: "arrow.clockwise")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Look.text).fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading).beastCard(pad: 8).accessibilityIdentifier("runAgainHint")
+                    }
                     nameCard
                     tasksCard
                     timeCard
                     switchesCard
                     extrasCard
                     if let problem { Text(problem).font(.subheadline.weight(.bold)).foregroundStyle(Look.maroon).accessibilityIdentifier("editorProblem") }
-                    Button { saveAndStart() } label: { Label("START BEAST MODE", systemImage: "flame.fill") }
-                        .buttonStyle(SlabButton(Paint.of(0), size: 22, height: 46)).accessibilityIdentifier("startFromEditor")
-                    if !isNew { lowerButtons }
+                    if !runAgain {   // Run again only sets the day: it starts from the front page, and is not archived or removed from here
+                        Button { saveAndStart() } label: { Label("START BEAST MODE", systemImage: "flame.fill") }
+                            .buttonStyle(SlabButton(Paint.of(0), size: 22, height: 46)).accessibilityIdentifier("startFromEditor")
+                        if !isNew { lowerButtons }
+                    }
                 }.padding(8)
             }
             .defaultScrollAnchor(RunMode.isUITest && RunMode.has("bottom") ? .bottom : .top)   // pictures: "-bottom" shows the lower half
@@ -62,7 +75,7 @@ struct ListEditor: View {
         HStack {
             Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("editorCancel")
             Spacer()
-            Text(isNew ? "NEW LIST" : "EDIT LIST").font(.headline.weight(.heavy)).foregroundStyle(Look.blue)   // blue, as the app icon (0.6)
+            Text(runAgain ? "RUN AGAIN" : (isNew ? "NEW LIST" : "EDIT LIST")).font(.headline.weight(.heavy)).foregroundStyle(Look.blue)   // blue, as the app icon (0.6)
                 .accessibilityIdentifier("editorTitle")
             Spacer()
             Button("Save") { if save() { dismiss() } }.fontWeight(.heavy).keyboardShortcut("s").accessibilityIdentifier("editorSave")
@@ -170,7 +183,7 @@ struct ListEditor: View {
                 set: { d in draft.startMinute = c.component(.hour, from: d) * 60 + c.component(.minute, from: d) })
     }
     private var day: Binding<Date> {
-        Binding(get: { draft.day.flatMap { Schedule.date(day: $0, c) } ?? Date() }, set: { draft.day = Schedule.dayString($0, c) })
+        Binding(get: { draft.day.flatMap { Schedule.date(day: $0, c) } ?? Date() }, set: { draft.day = Schedule.dayString($0, c); dayPicked = true })
     }
 
     private var timeCard: some View {
@@ -370,22 +383,38 @@ struct ListEditor: View {
         else {
             list.everyWeeks = 1; list.weekAnchor = nil
             // One day, no day picked: today, or tomorrow when that time has passed.
-            if let m = list.startMinute, list.day == nil {
-                let today = Schedule.dayString(Date(), c)
-                let passed = (Schedule.date(day: today, minute: m, c) ?? Date()) <= Date()
-                list.day = passed ? Schedule.dayString(c.date(byAdding: .day, value: 1, to: Date()) ?? Date(), c) : today
-            }
+            if let m = list.startMinute, list.day == nil { list.day = ArchiveRule.nextDay(minute: m, now: Date(), c) }
         }
         if list.startMinute == nil { list.inCalendar = false; list.day = nil }
         // 0.8: as the list is stored now. Archived on another device while it was open here: it stays archived
         // (the changes are kept with it). A playlist name fetched meanwhile is not thrown away.
         let stored = store.data.lists.first { $0.id == list.id && !$0.isRemoved }
-        if let stored, stored.isArchived { list.archivedAt = stored.archivedAt; list.calendarEventID = stored.calendarEventID }
+        if runAgain {
+            // 0.10: Save brings it back. Removed on another device meanwhile: it stays gone.
+            guard let stored else { problem = "This list was removed on another device."; return false }
+            guard !store.needsUpdate else { problem = "Update this device first."; return false }
+            // A one-day list must start ahead (the page may have stood open past its time): a day not picked by
+            // hand moves on by itself; a picked one is refused with a plain line.
+            if !list.repeats, let m = list.startMinute, let d = list.day, (Schedule.date(day: d, minute: m, c) ?? .distantPast) <= Date() {
+                guard !dayPicked else { problem = "That day and time are already past. Pick a later day or time."; return false }
+                list.day = ArchiveRule.nextDay(minute: m, now: Date(), c)
+            }
+            list.archivedAt = nil; list.calendarEventID = stored.calendarEventID
+            // Last on the front page — or where it already is, when another device brought it back meanwhile.
+            list.order = stored.isArchived ? (store.data.liveLists.map(\.order).max() ?? -1) + 1 : stored.order
+        } else if let stored, stored.isArchived { list.archivedAt = stored.archivedAt; list.calendarEventID = stored.calendarEventID }
         if let stored, list.playlistName.isEmpty, stored.playlist == list.playlist { list.playlistName = stored.playlistName }
         if !list.playlist.isEmpty, list.playlistName.isEmpty, let known = PlaylistNames.name(of: list.playlist) { list.playlistName = known }
         draft = list
+        if runAgain { store.toast = nil }   // an older line must not pass for this save's warning
         guard store.save(list) else { problem = "7 of 7 lists. Archive or remove one to add another."; return false }
         problem = nil
+        if runAgain {
+            // A warning the save itself just raised (changed on another device meanwhile) is kept, not replaced.
+            let warned = store.toast?.text ?? ""
+            let back = "\(list.name) is back."
+            store.say(warned.hasPrefix("This was changed on another device") ? "\(warned) \(back)" : back)
+        }
         store.fillPlaylistNames()
         if list.isArchived {
             store.say("\(list.name) was archived on another device. Your changes are saved; it stays in Archived.")

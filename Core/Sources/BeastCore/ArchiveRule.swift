@@ -11,6 +11,19 @@ public enum ArchiveRule {
         guard completed, !list.repeats, list.startMinute != nil, let day = list.day, !list.isArchived, !list.isRemoved else { return false }
         return startedOn >= day   // "yyyy-MM-dd" sorts as the days do
     }
+
+    /// 0.10: "Run again" is offered for an archived one-off only: one day, a start time, Repeat: Never.
+    public static func canRunAgain(_ list: BeastList) -> Bool {
+        list.isArchived && !list.isRemoved && !list.repeats && list.startMinute != nil && list.day != nil
+    }
+
+    /// The next possible day for a start at `minute` (minutes after midnight): today while that time is still
+    /// ahead, else tomorrow. "yyyy-MM-dd".
+    public static func nextDay(minute: Int, now: Date, _ c: Calendar) -> String {
+        let today = Schedule.dayString(now, c)
+        if let at = Schedule.date(day: today, minute: minute, c), at > now { return today }
+        return Schedule.dayString(c.date(byAdding: .day, value: 1, to: now) ?? now, c)
+    }
 }
 
 /// 0.9: the "now playing" line of the run screen — when it shows, and what it says.

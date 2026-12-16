@@ -65,6 +65,24 @@ final class Version08Tests: XCTestCase {
         XCTAssertFalse(ArchiveRule.afterRun(gone, completed: true, startedOn: "2026-12-20"))
     }
 
+    /// 0.10: Run again sets the next possible day — today while the time is ahead, else tomorrow.
+    func testRunAgainNextDay() {
+        let c = Schedule.calendar(TimeZone(identifier: "Europe/Stockholm")!)
+        let now = Schedule.date(day: "2026-12-31", minute: 18 * 60, c)!   // 31 Dec, 18:00
+        XCTAssertEqual(ArchiveRule.nextDay(minute: 18 * 60 + 1, now: now, c), "2026-12-31")
+        XCTAssertEqual(ArchiveRule.nextDay(minute: 18 * 60, now: now, c), "2027-01-01")      // that minute is not ahead any more
+        XCTAssertEqual(ArchiveRule.nextDay(minute: 7 * 60, now: now, c), "2027-01-01")
+        var once = BeastList(name: "Trip prep", tasks: [BeastTask(name: "Pack the bag", minutes: 10)])
+        once.startMinute = 420; once.day = "2026-12-20"
+        XCTAssertFalse(ArchiveRule.canRunAgain(once))          // not archived
+        once.archivedAt = now
+        XCTAssertTrue(ArchiveRule.canRunAgain(once))
+        var byHand = once; byHand.startMinute = nil; byHand.day = nil
+        XCTAssertFalse(ArchiveRule.canRunAgain(byHand))
+        var weekly = once; weekly.day = nil; weekly.weekdays = [1]
+        XCTAssertFalse(ArchiveRule.canRunAgain(weekly))
+    }
+
     /// 0.9: the now-playing line shows only while this run's own music plays.
     func testNowPlayingLine() {
         let list = "spotify:playlist:" + id

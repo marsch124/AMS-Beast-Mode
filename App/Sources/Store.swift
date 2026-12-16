@@ -137,6 +137,8 @@ final class Store: ObservableObject {
         if isTestRun && args.contains("-archivedOne") {
             data.lists.append(BeastList(name: "Before a trip", paint: 5, tasks: [BeastTask(name: "Pack the bag", minutes: 10), BeastTask(name: "Charge everything", minutes: 5)],
                                         order: 9, archivedAt: Date(timeIntervalSince1970: 1_796_000_000)))
+            // A real one-off (one day, 18:00), so its row shows Run again (0.10).
+            data.lists[data.lists.count - 1].startMinute = 18 * 60; data.lists[data.lists.count - 1].day = "2026-11-28"
         }
         if isTestRun && args.contains("-needsUpdate") { data.format = AppData.currentFormat + 1 }
         if isTestRun && args.contains("-saveProblem") { saveProblem = "The file could not be written." }

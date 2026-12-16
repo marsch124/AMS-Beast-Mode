@@ -513,3 +513,42 @@ Before: 0.8 (13). Now 0.9 (14). Two things: a "now playing" line on the run scre
 ### 0.9.5 Left open on purpose (not tried on a real device)
 - Now playing with a real Spotify on the iPhone (the subscription, the playlist check, the line after the screen was dark) and on the Mac (the 5-second asking, a song name with unusual letters).
 - Archive after a run with two devices open at the same moment. Known and left: when the other device changes the list (for instance gives it a new day) in the very moment the run ends here, this device still archives it from what it knew; the newer change wins the merge as a whole, so the list may come back un-archived, or the other device's change may be lost. Rare; not handled.
+
+## 0.10 (16 Dec 2026) - file format 4 (unchanged)
+
+Before: 0.9 (14). Now 0.10 (15). Two things: a Next song button on the run screen, and Run again for archived one-day lists. No stored field is new, so the file format stays 4.
+
+### 0.10.1 Next song (`Music.nextSong`, `MusicBox.next`, `SpotifyRemote.next`)
+- A small button to the right of the now-playing line (0.9.1): two arrows forward (`forward.fill`) and the words "Next song", same small size and colour as Play music. Id `nextSong`. It exists only while the song line shows (so: this run's Spotify music plays, the run is not paused, no trouble line).
+- Mac key: M (no modifier), shown on the button and listed in All keys under "In a running Beast Mode" as "Next song (while the song line shows)". M was free: the run screen uses Return, 1, P, S, N, E and Esc.
+- iPhone: `skipToNext` over the link that is already up. No link is made and Spotify is never opened for it. No link, or Spotify answers with an error: the trouble line. On success the state is asked afresh after 0.7 s (Spotify also tells the change by itself).
+- Mac: one kept AppleScript on the serial queue: if Spotify is running, `next track`. Not running or an error: the trouble line; not permitted (-1743): the usual "not allowed" line. On success the song is asked again after 0.7 s.
+- Trouble line: "Spotify did not skip to the next song.", in the place of the song line (music note mark, no Play music button), for 6 seconds, then it goes by itself if it is still that line - the music plays on, nothing needs a retry. It never lands on another run.
+- iPhone, error answer: the link is dropped and the song line hidden (as `send` does for a dead link), then the trouble line.
+- After a successful skip the app looks twice, 1.2 s and 4 s after the skip: only if Spotify is not playing BOTH times (the last song of the playlist was skipped; a Spotify that is just slow is not), the line "The playlist has ended." shows in place of the song line and stays (no Play music button) until this run's music is seen playing again - then it is cleared and the song line is back; not while the run is paused or another trouble line shows.
+- It does not touch the task, its clock or the log. Skip (the task, `forward.end.fill`, key S) and Next song (the music, `forward.fill`, key M) are two marks with two meanings. Hard mode keeps Next song.
+- Pictures and tests (`Prefs.quiet`): the button shows with `-nowPlaying`, and does nothing.
+
+### 0.10.2 Run again (`ArchiveRule.canRunAgain`, `ArchiveRule.nextDay`, `ArchivedPage`, `ListEditor(runAgain:)`)
+- On the Archived page, a row has a full-width button "Run again on a new day" (round arrow `arrow.clockwise`, id `runAgain`) above Bring back and Remove - only when the list is a one-off: archived, Repeat: Never, with a start time and its one day (`canRunAgain`).
+- It opens the list's page (title RUN AGAIN) with a draft: the stored list, not archived, its day set by `nextDay(minute:now:)` - today while its start time is still ahead (strictly later than now), else tomorrow. A card on top says: "Pick its day and time. Save brings the list back from Archived; Cancel leaves it there." (id `runAgainHint`). Everything can be changed. START BEAST MODE and the lower buttons (Duplicate, Send, Archive, Remove) are not on this page.
+- Nothing is stored until Save. Cancel (Esc): the list stays archived, unchanged.
+- Save: the usual checks of the list page, then the list is stored un-archived with the new day, last on the front page; "<name> is back." shows; reminders are planned anew and, with Show in Calendar on, the calendar event is made for the new day (the same path as any Save). The page closes, and the Archived page closes too, so the front page shows the list. If Repeat was changed to Weekly or Monthly on that page, it is saved as such.
+- A one-day start must be ahead at Save: if day + time is not later than now (the page stood open, or the time was changed), a day NOT picked by hand on this page is set by `nextDay` again; a day picked by hand is refused with "That day and time are already past. Pick a later day or time.".
+- If the list was changed on another device while the page was open, the usual warning is kept and joined: "This was changed on another device while you edited. Your version is saved. <name> is back.". If another device already brought it back, it keeps its place on the front page (its stored order).
+- Refused: with 7 lists on the front page - on the Archived page already, with "7 of 7 lists on the front page. Archive or remove one there before you bring a list back." (and again at Save, "7 of 7 lists. Archive or remove one to add another.", if the front page filled meanwhile); on a device that needs the update ("Update this device first."); when the list was removed on another device meanwhile ("This list was removed on another device."). Brought back on another device meanwhile: Save just saves the changes.
+- The same `nextDay` rule now also sets the day of a new one-day list saved without a picked day (before: the same rule, written out in the list page).
+- Picture start word `-archivedOne`: the invented archived list is now a one-off (28 Nov 2026, 18:00), so its row shows Run again.
+
+### 0.10.3 Tests
+- BeastCore `Version08Tests.testRunAgainNextDay`: a time one minute ahead → today; the very minute and an earlier time → tomorrow (also over the turn of the year); Run again only for an archived list with one day and a time.
+- Screen test `RunAgainUITests`: Archived → Run again → the page with RUN AGAIN → Save → the list is on the front page ("5 of 7 lists"), no Archived button.
+
+### 0.10.4 Signs added, pictures
+- Two arrows forward + "Next song": the next song. Round arrow + "Run again": an archived one-day list gets a new day and comes back.
+- No guide picture was retaken: `guide-run` shows a run without music (no song line, so no button), and the Archived page is in no picture.
+
+### 0.10.5 Left open on purpose (not tried on a real device)
+- Next song against a real Spotify, iPhone and Mac (the skip itself, the 6-second line, M on the Mac).
+- Known and left (old two-device case): two devices saving the same list in the same moment - the whole record with the newer change wins, the other device's change is in the log only.
+- Run again with a real calendar event and real reminders; two devices: one runs a list again while the other removes or changes it in the same moment (whole-record merge, the newer change wins).

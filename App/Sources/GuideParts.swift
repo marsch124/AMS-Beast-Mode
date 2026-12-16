@@ -30,7 +30,7 @@ enum GuideParts {
                 "Start runs it at once.",
                 "Drag a list to move it.",
                 "The gear, down at the right, opens Settings and the Log.",
-                "Archived (n), under the lists, opens the archived lists: Bring back or Remove.",
+                "Archived (n), under the lists, opens the archived lists: Bring back, Remove, or Run again on a new day for a one-day list.",
             ]),
             GuidePart(key: "chooser", title: "New list: five ways", symbol: "plus.circle.fill", tint: Look.blue, lines: [
                 "Empty list: type the tasks yourself.",
@@ -65,6 +65,7 @@ enum GuideParts {
                 "To pick it: in Spotify copy the playlist's link, then tap Music and Paste.",
                 "On the iPhone, Spotify opens for a moment at the start and brings you back.",
                 "Hard mode: no Pause and no Skip; End still works.",
+                "While a song shows on the run screen, Next song beside it jumps to the next one.",
             ]),
             GuidePart(key: "run", title: "Beast Mode running", symbol: "flame.fill", tint: Look.maroon, lines: [
                 "The big time is what is left; the teeth under it go dark.",
@@ -126,7 +127,7 @@ enum GuideParts {
                 "⌘N makes a new empty list; ⌘, opens Settings.",
                 "⇧⌘? opens the window with all keys.",
                 "In a list: ⌘S saves, Esc cancels.",
-                "While running: ↩ Done, P Pause, 1 one more minute, S Skip, N note to PARAGON.",
+                "While running: ↩ Done, P Pause, 1 one more minute, S Skip, N note to PARAGON, M next song.",
                 "In the log and in Settings: Esc closes.",
             ], busy: false, macOnly: true),
         ]

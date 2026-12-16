@@ -147,9 +147,15 @@ struct RunView: View {
             }.beastCard(pad: 8)
         } else if let song = music.nowPlaying {
             // 0.9: what this run's Spotify music plays now — quiet and small; an error line always comes first.
-            Label(song, systemImage: "headphones").font(.footnote.weight(.semibold)).foregroundStyle(Look.soft)
-                .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8).accessibilityLabel("Now playing: \(song)").accessibilityIdentifier("nowPlaying")
+            // 0.10: beside it a small Next song button (M on the Mac) — there only while the line is.
+            HStack(spacing: 8) {
+                Label(song, systemImage: "headphones").font(.footnote.weight(.semibold)).foregroundStyle(Look.soft)
+                    .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityLabel("Now playing: \(song)").accessibilityIdentifier("nowPlaying")
+                Button { music.nextSong() } label: { HStack(spacing: 5) { Image(systemName: "forward.fill"); Text("Next song"); KeyHint(key: "M") } }
+                    .buttonStyle(SlabButton(Paint.of(5), size: 15, height: 30)).fixedSize()
+                    .keyboardShortcut("m", modifiers: []).accessibilityIdentifier("nextSong")
+            }.padding(.leading, 8)
         }
     }
 

@@ -69,6 +69,9 @@ struct GuideSigns: View {
                 GuideSign(meaning: "Headphones with a song and artist on the run screen: what this list's Spotify music plays now.") {
                     Image(systemName: "headphones").font(.system(size: 20, weight: .bold)).foregroundStyle(Look.soft)
                 }
+                GuideSign(meaning: "Two arrows forward with Next song: the next song of the music. (One arrow with a bar is Skip: the next task.)") {
+                    Image(systemName: "forward.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Paint.of(5).fill)
+                }
                 GuideSign(meaning: "Microphone line at the bottom of the run screen: the app is listening for Beast, done, Beast, skip and the rest. A crossed-out microphone: the microphone is not allowed.") {
                     Image(systemName: "mic.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Look.soft)
                 }
@@ -94,6 +97,9 @@ struct GuideSigns: View {
                 }
                 GuideSign(meaning: "Turn-back arrow: brings something back — an archived list to the front page, the first seven shouts.") {
                     Image(systemName: "arrow.uturn.backward").font(.system(size: 20, weight: .black)).foregroundStyle(Paint.of(2).fill)
+                }
+                GuideSign(meaning: "Round arrow with Run again: an archived one-day list gets a new day and comes back.") {
+                    Image(systemName: "arrow.clockwise").font(.system(size: 20, weight: .black)).foregroundStyle(Paint.of(5).fill)
                 }
                 GuideSign(meaning: "Blue tick circle: a PARAGON action chosen for the new list. An empty circle is not chosen.") {
                     Image(systemName: "checkmark.circle.fill").font(.system(size: 24, weight: .bold)).foregroundStyle(Paint.of(5).fill)
