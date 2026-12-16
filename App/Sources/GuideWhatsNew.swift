@@ -6,6 +6,17 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.6.2", date: "16 Dec 2026", groups: [
+            WhatsNewGroup(title: "The running screen", symbol: "flame.fill", lines: [
+                "The list's name and the task count are now much bigger and centred: the name in 34 points, TASK 1 OF 6 under it in 24. Before, both stood in one small line at the left, in 18 points.",
+                "End moved down: it is now the fourth button in the row with Pause, Skip and PARAGON. Before, it was a small word at the top right.",
+            ]),
+            WhatsNewGroup(title: "Ending a Beast Mode", symbol: "stop.fill", lines: [
+                "The End question has no words any more: the app icon and two buttons, End and Continue.",
+                "End now takes you straight back to the front page. Before, the summary came first. The Beast Mode is still kept in the log.",
+                "Continue, a tap beside the box, or Escape on the Mac goes back to the clock.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.6.1", date: "16 Dec 2026", groups: [
             WhatsNewGroup(title: "The running screen", symbol: "flame.fill", lines: [
                 "The task's name now stands at the top, right under the row of blocks. Before, it was under the clock.",

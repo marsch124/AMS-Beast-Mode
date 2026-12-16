@@ -49,6 +49,7 @@ enum GuideParts {
                 "The big time is what is left; the teeth under it go dark.",
                 "Done ticks the task and moves on. With AirPods on, nod twice.",
                 "1 MIN gives the task one more minute.",
+                "End asks once (End or Continue), then goes back to the front page.",
                 "PARAGON sends a note with the list and task to PARAGON's Inbox; PARAGON stays closed.",
                 "As each task starts, a voice shouts a quote (Settings can turn it off).",
                 "Pause stops the clock; 1 min adds one minute; Skip moves on.",

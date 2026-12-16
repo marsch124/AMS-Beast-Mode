@@ -47,3 +47,20 @@ struct SpikeEdge: Shape {
         return path
     }
 }
+
+
+/// The app icon drawn in place: the icon's blue tile with the beast in gold to orange (0.6.2, the End question).
+struct AppIconTile: View {
+    var body: some View {
+        GeometryReader { g in
+            let side = min(g.size.width, g.size.height)
+            ZStack {
+                RoundedRectangle(cornerRadius: side * 0.225, style: .continuous)
+                    .fill(LinearGradient(colors: [Color(hex: 0x30537E), Color(hex: 0x22405F)], startPoint: .top, endPoint: .bottom))
+                LinearGradient(colors: [Color(hex: 0xF6C23A), Color(hex: 0xF07A2A)], startPoint: .top, endPoint: .bottom)
+                    .mask { BeastMarkView(color: .white) }
+                    .frame(width: side * 0.7, height: side * 0.7)
+            }.frame(width: side, height: side)
+        }
+    }
+}

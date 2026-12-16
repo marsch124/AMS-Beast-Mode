@@ -16,10 +16,29 @@ struct RunView: View {
             if let run = runs.run { content(run, now: t.date) } else { Look.page.ignoresSafeArea() }
         }
         .background(Look.page.ignoresSafeArea())
-        .confirmationDialog("End this Beast Mode now?", isPresented: $askStop, titleVisibility: .visible) {
-            Button("End now", role: .destructive) { runs.stop() }
-            Button("Keep going", role: .cancel) {}
-        } message: { Text("The tasks that are left count as skipped. What you did is kept in the log.") }
+        .overlay { if askStop { endAsk } }
+        .animation(.snappy(duration: 0.2), value: askStop)
+    }
+
+    /// 0.6.2: no words, only the app icon and two buttons (the owner's wish). End goes straight to the front page.
+    private var endAsk: some View {
+        ZStack {
+            Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { askStop = false }
+            VStack(spacing: 14) {
+                AppIconTile().frame(width: 104, height: 104).accessibilityLabel("End this Beast Mode?")
+                HStack(spacing: 8) {
+                    Button { askStop = false; runs.stop(showSummary: false) } label: { Label("END", systemImage: "stop.fill") }
+                        .buttonStyle(SlabButton(Paint.of(4), size: 22, height: 56)).accessibilityIdentifier("endConfirm")
+                    Button { askStop = false } label: { Label("CONTINUE", systemImage: "play.fill") }
+                        .buttonStyle(SlabButton(Paint.of(2), size: 22, height: 56)).keyboardShortcut(.cancelAction).accessibilityIdentifier("endContinue")
+                }
+            }
+            .padding(16).frame(maxWidth: 380)
+            .background(Look.page, in: RoundedRectangle(cornerRadius: 22))
+            .padding(20)
+            .transition(.scale(scale: 0.9).combined(with: .opacity))
+        }
+        .accessibilityAddTraits(.isModal)
     }
 
     private func content(_ run: ActiveRun, now: Date) -> some View {
@@ -27,13 +46,13 @@ struct RunView: View {
         let over = run.isOver(now)
         let left = run.remaining(now)
         return VStack(spacing: 8) {
-            HStack {
-                Text("\(run.listName) · TASK \(run.index + 1) OF \(run.steps.count)").font(Look.heavy(18)).textCase(.uppercase)
-                    .foregroundStyle(Look.ochre).lineLimit(1).minimumScaleFactor(0.6).accessibilityIdentifier("runHeading")
-                Spacer()
-                Button { askStop = true } label: { Label("End", systemImage: "stop.fill").font(.subheadline.weight(.heavy)) }
-                    .buttonStyle(.plain).foregroundStyle(Look.maroon).accessibilityIdentifier("runEnd")
-            }
+            // 0.6.2: the list's name and the task count much bigger and centred; End moved down to the buttons.
+            VStack(spacing: 0) {
+                Text(run.listName).font(Look.heavy(34)).textCase(.uppercase).foregroundStyle(Look.ochre)
+                    .lineLimit(1).minimumScaleFactor(0.5).accessibilityIdentifier("runHeading")
+                Text("TASK \(run.index + 1) OF \(run.steps.count)").font(Look.heavy(24)).foregroundStyle(Look.soft)
+                    .accessibilityIdentifier("runCount")
+            }.frame(maxWidth: .infinity)
             // One block per task: done = moss, skipped = plum, the one that is on = orange, to come = grey.
             HStack(spacing: 4) {
                 ForEach(Array(run.steps.enumerated()), id: \.offset) { i, s in
@@ -60,13 +79,15 @@ struct RunView: View {
         .onAppear { listen(run); if RunMode.openKey == "note" { showNote = true } }   // "-open:note": pictures only
         .onChange(of: run.isPaused) { _, _ in if let r = runs.run { listen(r) } }
         .onChange(of: showNote) { _, _ in if let r = runs.run { listen(r) } }
+        .onChange(of: askStop) { _, _ in if let r = runs.run { listen(r) } }
+        .disabled(askStop)   // Return must not press Done behind the End question
         .onChange(of: phase) { _, _ in if let r = runs.run { listen(r) } }
         .onDisappear { nod.stop() }
     }
 
     /// With AirPods on, a double nod is Done — only while the clock runs, the app is in front and no note is being typed.
     private func listen(_ run: ActiveRun) {
-        if run.isPaused || showNote || phase != .active { nod.stop() } else { nod.start { runs.done() } }
+        if run.isPaused || showNote || askStop || phase != .active { nod.stop() } else { nod.start { runs.done() } }
     }
 
     /// The clock: the time in the biggest letters, and under it a row of teeth that go dark one by one.
@@ -135,6 +156,8 @@ struct RunView: View {
                     .buttonStyle(SlabButton(Paint.of(2), size: 14, height: 54)).keyboardShortcut("s", modifiers: []).accessibilityIdentifier("runSkip")
                 Button { showNote = true } label: { small("tray.and.arrow.down.fill", "PARAGON", "N") }
                     .buttonStyle(SlabButton(Paint.of(6), size: 14, height: 54)).keyboardShortcut("n", modifiers: []).accessibilityIdentifier("runParagon")
+                Button { askStop = true } label: { small("stop.fill", "END", "E") }
+                    .buttonStyle(SlabButton(Paint.of(4), size: 14, height: 54)).keyboardShortcut("e", modifiers: []).accessibilityIdentifier("runEnd")
             }
         }
     }

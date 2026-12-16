@@ -64,11 +64,13 @@ final class RunCenter: ObservableObject {
     }
 
     /// Ends it now: the tasks left count as skipped, and what was done is kept.
-    func stop() {
+    /// 0.6.2: from the End question the front page comes straight back, no summary (still kept in the log).
+    func stop(showSummary: Bool = true) {
         guard var r = run else { return }
         while !r.isFinished { r.finishStep(.skipped, now: Date()) }
         run = r
         end()
+        if !showSummary { finished = nil }
     }
 
     private func end() {
