@@ -58,6 +58,15 @@ struct GuideSigns: View {
                     }
                 }
             }
+            card("After and while it runs", symbol: "mic.fill", tint: Paint.of(5).fill) {
+                GuideSign(meaning: "Camera with Photo: this Beast Mode has a proof photo.") {
+                    Label("Photo", systemImage: "camera.fill").font(.caption.weight(.heavy)).foregroundStyle(Paint.of(5).ink)
+                        .padding(.horizontal, 6).padding(.vertical, 3).background(Paint.of(5).fill, in: RoundedRectangle(cornerRadius: 6))
+                }
+                GuideSign(meaning: "Microphone line at the bottom of the run screen: the app is listening for Beast, done, Beast, skip and the rest. A crossed-out microphone: the microphone is not allowed.") {
+                    Image(systemName: "mic.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Look.soft)
+                }
+            }
             card("Lists", symbol: "list.number", tint: Look.orange, ink: Look.soot) {
                 GuideSign(meaning: "Play: starts the list.") {
                     Image(systemName: "play.fill").font(.system(size: 20, weight: .black)).foregroundStyle(Paint.of(0).ink)
@@ -69,6 +78,13 @@ struct GuideSigns: View {
                 GuideSign(meaning: "Alarm: a start time, or the next start of your lists.") { IconSquare(symbol: "alarm.fill", fill: Look.ochre, ink: Look.soot, side: 28) }
                 GuideSign(meaning: "The list colours are yours to pick. They mean nothing else.") {
                     HStack(spacing: 2) { ForEach(Paint.all) { p in RoundedRectangle(cornerRadius: 2).fill(p.fill).frame(width: 10, height: 20) } }
+                }
+                GuideSign(meaning: "Lock with Hard (HARD MODE on the run screen, the summary and the log): hard mode, no Pause and no Skip.") {
+                    Label("Hard", systemImage: "lock.fill").font(.caption.weight(.heavy)).foregroundStyle(Paint.of(4).ink)
+                        .padding(.horizontal, 6).padding(.vertical, 3).background(Paint.of(4).fill, in: RoundedRectangle(cornerRadius: 6))
+                }
+                GuideSign(meaning: "Plum tick circle: a PARAGON action chosen for the new list. An empty circle is not chosen.") {
+                    Image(systemName: "checkmark.circle.fill").font(.system(size: 24, weight: .bold)).foregroundStyle(Paint.of(6).fill)
                 }
             }
         }

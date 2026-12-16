@@ -70,8 +70,9 @@ struct GuidePartCard: View {
         let image = GuideImages.image(named: part.pictureName)
         VStack(alignment: .leading, spacing: 6) {
             GuideHeading(title: part.title, symbol: part.symbol, tint: part.tint)
-            if let image { GuidePicture(part: part, image: image) }
-            GuideLines(lines: part.lines, numbered: image != nil && part.busy, tint: part.tint)
+            if part.showsBeast { BeastMoodsRow().padding(.vertical, 4) }
+            else if let image { GuidePicture(part: part, image: image) }
+            GuideLines(lines: part.lines, numbered: image != nil && part.busy && !part.showsBeast, tint: part.tint)
         }
         .beastCard()
         .accessibilityIdentifier("guide.part.\(part.key)")

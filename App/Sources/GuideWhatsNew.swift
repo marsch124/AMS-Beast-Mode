@@ -6,6 +6,61 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.7", date: "16 Dec 2026", groups: [
+            WhatsNewGroup(title: "Update both devices together", symbol: "arrow.triangle.2.circlepath", lines: [
+                "The data file is now format 3 (before: 2). Update the iPhone and the Mac together. A device still on the old version shows Update this device first once a new one has saved.",
+            ]),
+            WhatsNewGroup(title: "New list: five ways", symbol: "plus.circle.fill", lines: [
+                "The round + on the front page now asks how the list is made. Before, it opened an empty list at once.",
+                "Empty list: type the tasks yourself, as before. ⌘N on the Mac still opens an empty list.",
+                "Talk it in: say the list's name and each task with its minutes, such as Make the bed, 3 minutes. The words show as you speak and a preview shows the tasks and the total. No minutes means 5. Up to 3 minutes of talking.",
+                "From a photo: a handwritten or printed list becomes tasks, one per line. Minutes after a task are read, such as Make the bed 5. A first line ending in a colon is the list's name. The picture is not kept. Mac: Choose picture.",
+                "Ready-made: six starter lists to change: Morning attack, Kitchen reset, Desk clear-out, Deep work warm-up, Before a trip, Evening shutdown.",
+                "From PARAGON: pick from today's PARAGON actions (up to 8 shown, all ticked to begin with, at most 7 used) and get a list called PARAGON today with 5 minutes each. PARAGON is only read, never changed, and needs to have been opened once.",
+                "Every way but Empty opens the list page with the tasks filled in. Nothing is saved until you press Save.",
+                "A list holds 7 tasks: if more come in, the first 7 are kept and a line says how many were left out.",
+            ]),
+            WhatsNewGroup(title: "The list page", symbol: "square.and.pencil", lines: [
+                "New card While it runs: Background sound, Music and Hard mode.",
+                "Background sound: None, Rain, Drums, Ticking clock or Heartbeat, made by the app. Picking one plays 3 seconds so you can hear it.",
+                "Music: pick one of your playlists, or None. It starts with the list, pauses with it and stops at the end. The iPhone asks to see your music the first time; the Mac asks to control the Music app.",
+                "Hard mode: no Pause and no Skip while the list runs. End still works.",
+                "Learned times: once a task has been done at least 3 times, a line under it says Takes you about 7 min, with a button USE 7 MIN.",
+                "A saved list ends with three buttons: Duplicate, Send and Remove list. Before, there were Duplicate and Remove list.",
+            ]),
+            WhatsNewGroup(title: "The front page", symbol: "list.bullet", lines: [
+                "Press and hold a list: Open, Duplicate or Send to a friend.",
+                "A list in hard mode shows a lock and the word Hard on its card.",
+            ]),
+            WhatsNewGroup(title: "Sending a list", symbol: "paperplane.fill", lines: [
+                "New page SEND LIST with the list as a picture card on top.",
+                "SEND AS PICTURE sends the card, for any chat. SEND AS TEXT sends plain words. SEND FOR BEAST MODE sends a small file: a friend who has Beast Mode taps it and the list opens on their list page, to save.",
+                "A list you receive is never saved by itself. The app itself cannot be sent: it is on your TestFlight only.",
+            ]),
+            WhatsNewGroup(title: "While a list runs", symbol: "waveform", lines: [
+                "Background sound plays under your own music, goes quiet while the voice speaks, pauses with Pause, stops at the end and goes on with the screen dark.",
+                "Voice commands: say Beast, done, Beast, skip, Beast, one more minute, Beast, pause or Beast, continue. The word Beast must come first. A soft low note answers. A line on the run screen shows it is listening.",
+                "The microphone is on only while a list runs and goes off at the end. The words are worked out on the device. With the screen dark it listens only while a background sound plays.",
+                "In hard mode there is no skip and no pause by voice either.",
+                "Call-outs: the voice says Halfway (tasks of 4 minutes or more) and One minute left (tasks of 3 minutes or more). With the screen dark only while a background sound plays.",
+                "The beast pops up top right for about 2 seconds, and taps go through it: NICE. after the 1st, 4th, 7th Done; STILL THERE? after a 2-minute pause; BEAST! when the list is done; LET'S GO. once a day when the app opens.",
+                "Siri and Shortcuts: say Start Morning attack in Beast Mode. Shortcuts has the action Start a list. For the iPhone Action button: Settings › Action Button › Shortcut › Beast Mode › Start a list.",
+            ]),
+            WhatsNewGroup(title: "After a run", symbol: "camera.fill", lines: [
+                "New: ADD PROOF PHOTO on the summary (Mac: ADD PROOF PICTURE). The photo shows on the summary and in the log; tap it to see it big. Retake and Remove photo (Mac: Other picture and Remove picture).",
+                "A log row with a photo shows a camera and the word Photo.",
+                "The photo is kept in the app's iCloud folder, not in the safety copies. Removing a run from the log removes its photo too.",
+                "A list run in hard mode shows a lock and HARD MODE on the run screen, the summary and the log.",
+            ]),
+            WhatsNewGroup(title: "Settings", symbol: "gearshape.fill", lines: [
+                "Voice › Your shouts: add, change or remove a shout (up to 30). Hear says it out loud. Take the first seven back brings the original seven. With none left, only the task's name is said. The shouts sync to your other device.",
+                "New card Volume with three sliders, each with its figure (0 to 100 %, Off at 0): Voice (shouts and call-outs), Tones (beeps and happy tones) and Background sound. Your own music is set with the volume buttons.",
+                "New switches: Call-outs, Voice commands and The beast pops up. All three are on from the start.",
+            ]),
+            WhatsNewGroup(title: "How it works", symbol: "questionmark.circle.fill", lines: [
+                "New parts for everything above, and new signs: the lock with Hard, the plum tick circle, the camera with Photo, and the microphone line.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.6.4", date: "16 Dec 2026", groups: [
             WhatsNewGroup(title: "Sounds", symbol: "music.note", lines: [
                 "New: a short beep after each shout, so you know the voice has finished talking. Before, the voice just stopped.",

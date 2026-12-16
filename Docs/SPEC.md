@@ -233,12 +233,12 @@ The running Beast Mode (`activeRun`), the device id and the Apple account mark a
 
 ## 15. Limits of this version
 
-No widget other than the Lock Screen clock. No import. The Lock Screen clock is for the iPhone only. A reminder's sound comes from the system alarm; with reminders not allowed there is no sound when a task's time is up.
+No widget other than the Lock Screen clock. Import only of a `.beastlist` list file (0.7, section 0.7 below). The Lock Screen clock is for the iPhone only. A reminder's sound comes from the system alarm; with reminders not allowed there is no sound when a task's time is up.
 
 ## 16. One colour, one meaning
 
 - Red (`Look.over`) means only "over its time": the running clock, the block of the task that is on, and a real time above the planned time in the summary and the log. A missing name or task in the editor is written in maroon.
-- Plum (`Look.skipped`, B 6B3A6E by day, A974AD by night) means only "skipped".
+- Plum (`Look.skipped`, B 6B3A6E by day, A974AD by night) means "skipped" in the Beast Mode itself (blocks, results). Since 0.7 the tick circle of the PARAGON picker (a page of its own, `Paint.of(6)`) is plum too: there it means "chosen for the new list". Listed in Signs.
 - A tap on the reminder at start time ("Tap to start.") starts that list at once; if another Beast Mode is running, that one is shown. A tap on "in 10 minutes" opens the list.
 - A task takes at most 120 minutes (the longest choice in the editor; `Limits.maxMinutes`).
 
@@ -285,3 +285,95 @@ No widget other than the Lock Screen clock. No import. The Lock Screen clock is 
 - Nod twice = Done (`HeadNod`, `BeastCore.NodDetector`): `CMHeadphoneMotionManager` reads the head's tilt (pitch) while a Beast Mode is on screen and not paused, when the device switch "Nod twice = Done" (Settings › AirPods, on by default, key `nodIsDone`) is on. A nod = the tilt leaves its rest position by at least 0.16 rad and is back within 0.10–0.80 s; two nods the same way within 1.4 s = Done, then 2.5 s of rest. A head that stays tilted becomes the new rest position. A short sound answers. Never in test runs. NSMotionUsageDescription is set.
 - Summary: a small line "BEAST MODE DONE" with the mark, then the list's name in heavy 64 pt capitals in the list's colour (two lines at most). No "Run again".
 - Nod listening also stops while the PARAGON note is open and while the app is not in front (scenePhase). Known limit: two quick glances down (each back within 0.8 s) also count, as the AirPods cannot tell them from nods.
+
+## 0.7 (16 Dec 2026) - file format 3
+
+Before: 0.6.4 (11). Now 0.7 (12). Both devices must be updated together: `AppData.currentFormat` is 3 (was 2). A device still on format 2 shows "Update this device first" once a format 3 device has saved. Merging two files keeps the higher format.
+
+### 0.7.1 What is stored where (format 3)
+- List (new fields): `sound` (`BackSound` name: "" none, rain, drums, clock, heartbeat), `hard` (true/false, false when missing), `playlist` (the Music playlist's name, "" none).
+- Finished Beast Mode (new fields): `hard` (it ran in hard mode), `photo` (the proof photo's file name, or none).
+- Settings in the file (new): `shouts` - the owner's own shouts. Not there (nil) = the seven the app came with; an empty list = no shout, only the task's name is said. Synced like the lists. Kept at most 30, each at most 120 letters, one line, no empty ones, no doubles (`QuoteBag.clean`).
+- On this device only (not in the file, `Prefs`): the switches Call-outs, Voice commands, The beast pops up (all on from the start) and the three volumes `volumeVoice`, `volumeTones`, `volumeSound` (0 to 1, steps of 0.05, 1 from the start; 0 reads "Off"). Also the day of the last wink.
+- Proof photo: one JPEG per Beast Mode, `Photos/<run id>.jpg`, in the folder beside the data file (iCloud when the store is). The run keeps only the name; a name must be a plain file name inside that folder (`Store.safePhotoName`). Photos are NOT in the safety copies (they hold the JSON only) and not in the change log.
+
+### 0.7.2 New list (`NewListChooser`, `ListDraft`)
+- The round + opens NEW LIST with five rows: Empty list, Talk it in, From a photo, Ready-made, From PARAGON. Empty opens an empty list page as before; Command N on the Mac still does the same. Each other way gives a `ListDraft`, which opens in the list page; nothing is saved until Save. The new list gets the first colour no other list has.
+- A draft: every name tidied to one line, at most 60 letters (`ListDraft.tidy`); minutes 1 to 120 (`Limits.maxMinutes`); no empty names; at most 7 tasks, the rest counted as left out and said ("A list holds 7 tasks: n left out."). Default minutes 5. An empty draft opens with one empty task.
+- Talk it in (`TalkIn`, `ListWords.fromSpeech`): START TALKING / DONE TALKING, words shown live, a preview "Your list" ("3 tasks - 18 min", and the name). At most 180 seconds, then it stops by itself. "Start again" clears. Asks for speech and microphone the first time; English (en-US) only. Words are worked out on the device when the device can; if not, Apple's speech service is used for this one step. "I heard no tasks. Try again." when nothing came out.
+  - Name: the words before "list" when "list" is among the first 6 words ("Morning attack list ..."), or the words after "list called" / "list named" up to the next break. "A to-do list for 5 minutes" is a task, not a name. Leading filler (okay, um, so, first, and, then, next, also, finally, well, right, now ...) is dropped.
+  - Tasks are cut at a full stop or comma, at "then", "after that" and "next" (not after the, a, my, this ...), and after a minutes phrase.
+  - Minutes: "3 minutes", "5 min", "3min", "10m", number words up to ninety-nine ("five", "twenty five", "twenty-five"), "a/an" = 1, "1.5 hours", "2h", "half an hour" (30), "a quarter of an hour" (15), "an hour and a half" (90). Result 1 to 120. A minutes phrase after a break ("Make the bed. 3 minutes.") belongs to the task before. None = 5.
+- From a photo (`PaperPhoto`, `ListWords.fromLines`): iPhone TAKE PHOTO (camera) and CHOOSE PHOTO; Mac CHOOSE PICTURE. The words are read on the device (Vision), line by line. The picture is not kept. One line = one task; list marks at the start (1. 2) - bullets, tick boxes) are dropped; lines with fewer than 2 letters are dropped. Minutes at the end ("Make bed 5", "Make bed - 5 min", "(10m)", "1.5 h") or at the start with a unit ("5 min make bed"); a bare number counts only when 1 to 120; none = 5. The first line is the name when it ends with ":" or is the only line in capitals. "No words found in the picture. Try a sharper photo." when nothing was read.
+- Ready-made (`Starters`, invented): Morning attack (5 tasks), Kitchen reset (6), Desk clear-out (4), Deep work warm-up (5), Before a trip (7), Evening shutdown (5). Each opens as a draft.
+- From PARAGON (`ParagonPicker`, `ParagonToday`): reads PARAGON's small file `widget-snapshot.json` in PARAGON's shared box (the same group as the PARAGON note), read-only, at most 200,000 bytes; only `items[].title` is needed (`noteTitle` and `dueText` are shown small when there). At most 8 actions shown, each tidied to 60 letters. The first 7 are ticked at the start; a tick circle in plum; more than 7 cannot be ticked ("A list holds 7 tasks."). "USE n TASKS" makes the list "PARAGON today", 5 minutes each. "TICK AT LEAST ONE" when none. Messages: nothing there yet ("Open PARAGON once, then come back."), file unreadable, no actions today. PARAGON is never changed.
+
+### 0.7.3 The list page: While it runs (`ListEditor`)
+- A card "While it runs": Background sound (menu None, Rain, Drums, Ticking clock, Heartbeat), Music (a menu of the owner's playlists, or None), Hard mode (switch, maroon; "No Pause and no Skip while it runs. End still works.").
+- Picking a background sound plays 3 seconds of it (2.5 s, then 0.5 s fade) when no run's loop is playing; it stops when the page closes.
+- Playlists: iPhone asks for access to the music library the first time (`MPMediaLibrary`); Mac asks to control the Music app (Apple events; `NSAppleEventsUsageDescription`). Not allowed or failed: a line says so and the list keeps its name.
+- Learned times (`Learned`, `LearnedHint`): the real seconds of the task in THIS list's finished Beast Modes (not removed), the task's name matched trimmed and ignoring capitals, only results marked Done (not Skipped) and at least 20 seconds; the newest 5; at least 3 needed. The middle value (of 4 or 2 results: the mean of the two middle ones) is rounded UP to whole minutes, 1 to 120. Shown as "Takes you about n min" with "USE n MIN" only when n differs from the minutes set; the line goes by itself once they match.
+- Bottom of a saved list: Duplicate, Send, Remove list (a new list has none). Duplicate: "<name> 2", new ids, calendar off, the first colour no other list has; refused at 7 lists.
+- Front page card: a lock and "Hard" beside the reminder and calendar marks. Press and hold (right-click on the Mac): Open, Duplicate, Send to a friend.
+
+### 0.7.4 Sending a list (`SendList`, `ListShare`)
+- Page SEND LIST: a picture card (the list's colour, the beast, "HARD MODE" if set, name, each task with its minutes, the total) with SEND AS PICTURE; SEND AS TEXT; SEND FOR BEAST MODE.
+- Text: "<name> - <total> min", then "1. <task> - <n> min" for each, then "From Beast Mode". No private details.
+- The file `<name>.beastlist` (name cleaned of / and :, at most 60 letters; "List" if empty), type `com.schabbauer.beastlist`. Its contents: JSON with `beastlist` = 1, `name`, `paint` (0 to 6), `sound`, `hard`, and `tasks` (name, minutes). No ids, start times, repeat, reminders, calendar or playlist.
+- Opening one (`ListShare.decode`): REFUSED when it is larger than 20,000 bytes, is not JSON, lacks `beastlist` = 1 or `tasks`, or no task with a name is left ("That file is not a Beast Mode list."). Else: tasks without a name are skipped, at most 200 are looked at, then the rules of a draft apply (60 letters, 1 to 120 minutes, 7 tasks); an unknown colour is made 0 to 6; an unknown sound becomes None; `hard` false when missing. It opens as a new list in the list page and is never saved by itself. Refused with a line while a list runs, a summary shows, or another page is open ("Close the open list first, then open the file again.").
+- The app itself cannot be sent: it is on the owner's TestFlight only.
+
+### 0.7.5 Sound (`SoundDesk`, `BackgroundSound`, `BackSounds`, `Shout`, `Tones`)
+- One owner of the iPhone's sound setting: `SoundDesk`. The shout, the call-outs, the loop and the microphone each tell it one fact (voice sounding, loop playing, microphone listening); it sets the session to fit all at once. The Mac has no session: the desk only turns the loop down and the microphone deaf while the voice sounds.
+- States (iPhone): nothing going on = inactive (other apps' sound comes back), quiet everyday setting `.ambient`. Voice or tones only = `.playback` / `.voicePrompt`, other apps ducked, given back afterwards (as 0.6). Loop only = `.playback`, mixed with other apps, so the owner's music keeps playing under it. Microphone on = `.playAndRecord`, mixed, Bluetooth music in full quality (A2DP), loudspeaker when no headphones, and the iPhone's OWN microphone (AirPods' microphone would turn their music into phone-call quality). While the voice or a tone sounds on top of the loop or the microphone: other apps ducked, loop down to 30 % of its volume (0.25 s fade), microphone deaf; afterwards the session goes inactive for a moment (the only way other apps' sound comes back up) and straight back, the loop held for that moment.
+- A phone call or another app's alarm: everything stops; when it is over and the run is still on and not paused, the loop and the listening come back. Headphones in or out keep the iPhone's own microphone. If the system's sound service restarts, every player and the microphone are made new. Never any sound, microphone or music in a test run (`Prefs.quiet`).
+- Loops (`BackSounds`): made from plain sound waves in the app, 22,050 Hz, peak 0.6 of full scale, each about 10 seconds, repeating without a click. Rain: filtered noise with a slow swell, end cross-faded into the start. Drums: 100 beats a minute, a low kick on every beat (stronger on 1 and 3), a light hat between, 16 beats. Ticking clock: tick and tock at two pitches, one a second, 10 s. Heartbeat: lub-dub, 60 a minute, 10 beats. Volume: rain 0.30, the others 0.22, times the Background sound slider.
+- The loop plays with the run: starts with it, pauses with Pause, stops at the end; it goes on with the screen dark. A run restored after the app was closed starts its loop again. If it cannot start: "The background sound could not start."
+- Music (`Music`): the playlist starts with the list, pauses with Pause, goes on with it, stops at the end. Only music THIS run started is ever paused or played again. Not found: "The playlist "<name>" was not found in the Music app."
+- Volumes (Settings > Volume): Voice = the shouts and the call-outs; Tones = the beep after a shout, the happy tones at the end, the soft note after a voice command; Background sound = the loop. Own music: the device's volume buttons.
+- Shouts: the owner's list (up to 30, 120 letters each) or the seven; drawn like cards from a bag (each once before any again, never the same twice in a row at a bag's change); when the list changes the bag starts anew. Settings > Voice > Your shouts: ADD SHOUT, a text per shout with Hear and Remove, "Take the first seven back" (keeps "nothing chosen" so a later change of the built-in seven still shows), Cancel and Save (Cmd S). "No shouts: only the task's name is said."
+
+### 0.7.6 Talking to the app while it runs (`VoiceCommands`, `VoiceWords`, `CallOuts`, `CallOutRule`)
+- Voice commands, Settings > Voice, on from the start. Commands (`VoiceWords`): done (done, finished, next one), skip, one more minute (one/1 more minute, another minute, more time, add a/one/1 minute), pause (pause, wait), continue (continue, resume, go on). Only after the wake word "Beast" (also heard as beasts, best, bees, beat); the command must start and end within 4 words after it; only the LAST wake word in the text counts. Without it nothing counts, so the app's own shouts and music never act.
+- When it listens: only with the switch on, only while a Beast Mode runs, only on the run screen with no note and no End question open, and only with the app in front - or, with a background sound playing, also with the screen dark. Also while paused (for "Beast, continue"). The microphone is OFF the moment the run ends or any of this stops being true; it is also off while the app's own voice or tones sound, with a fresh start after.
+- Worked out on the device only: when the device cannot do that, it does not listen at all ("Voice commands don't work on this device.").
+- A fresh request every 50 seconds, after every command and after every hiccup, so the same words never count twice. Back-off 0.7 s times the number of hiccups. Five hiccups in a row: it gives up for this run and says so (the microphone did not start / the words could not be worked out / the microphone kept changing).
+- Each command does what its button does, then a soft low note answers (not when a shout or the happy tones answer already). Hard mode: "Hard mode: no Skip." / "Hard mode: no Pause." and nothing happens. "pause" never resumes; "continue" never pauses.
+- The run screen shows a line with a microphone: "Say "Beast, done", "Beast, skip" or "Beast, one more minute"" (hard: without skip); a crossed microphone "Voice commands need the microphone allowed for Beast Mode" when it is not allowed. Asks for speech recognition and microphone the first time. Never in a test run.
+- Call-outs (`CallOutRule`), Settings > Voice, on from the start: "Halfway." once, when half the planned time is used, only for tasks of 4 minutes or more; "One minute left." once, at 60 seconds left or less, only for tasks of 3 minutes or more. Nothing once over time. If both would come within 20 seconds of each other, only "One minute left." Each is said only within 20 seconds of its moment, so a phone that wakes up late never says it wrongly. After 1 MIN the planned time grows and "One minute left." may come again once it is true again. In front of the screen, and with the screen dark only while a background sound plays. A run restored after the app was closed gets its call-outs again.
+
+### 0.7.7 The beast (`BeastPeek`, `PeekRule`, `BeastFace`)
+- Four moods: nod "NICE.", yawn "STILL THERE?", roar "BEAST!", wink "LET'S GO.". Shown top right, 1.8 seconds (the roar 2.6), taps go through it.
+- When (Settings > The beast, on from the start): after a Done that is the 1st, 4th, 7th, 10th ... of the run (never after Skip); after a pause of 120 seconds (once per pause); when the list ran to its end (every task Done or Skipped; not after End); once per calendar day when the app opens and no run is on. Never two pop-ups within 20 seconds. Never in a test run (pictures: `-show:beast-nod`, `-beast-yawn`, `-beast-roar`, `-beast-wink`).
+
+### 0.7.8 Siri, Shortcuts, Action button (`BeastIntents`)
+- App entity "List" (the owner's live lists) and the action "Start a list" (opens the app, starts the list the way a tapped "Tap to start" reminder does; "That list is not there any more." if it was removed). Phrases: "Start <list> in Beast Mode", "Start my <list> list in Beast Mode", "Beast Mode start <list>". After a cold start it waits up to 3 seconds for the lists. If another Beast Mode is running, that one is shown.
+- iPhone Action button: Settings > Action Button > Shortcut > Beast Mode > Start a list.
+
+### 0.7.9 After a run: the proof photo (`ProofPhoto`)
+- On the summary, between the facts and DONE: ADD PROOF PHOTO (camera; Mac: ADD PROOF PICTURE, from a file). With a photo: Retake and Remove photo (Mac: Other picture and Remove picture). The photo shows on the summary and in the log (tap = big). A log row with a photo has a camera and "Photo".
+- Made small before it is kept: at most 1600 pixels on the long side, JPEG quality 0.7, upright, with no camera details (place, time). Kept in `Photos/` (0.7.1); never in the safety copies or the change log.
+- Photo not here yet (iCloud): "The photo is on its way from iCloud." (the app asks for it, never waits); "The photo is not on this device."; "The photo could not be shown." Camera not allowed: "Beast Mode may not use the camera. Allow it in the system's Settings - or pick a photo."
+- Remove photo says "Photo removed." with Undo. Removing a Beast Mode from the log removes its photo file; at start, files of removed Beast Modes are cleared once.
+- Hard mode on the summary and in the log: a lock and "HARD MODE" / "Hard mode".
+
+### 0.7.10 Hard mode
+- No Pause and no Skip while it runs: both buttons are not shown on the run screen (PARAGON and END share the row; keys P and S do nothing), and not by voice. End still works. The finished Beast Mode keeps `hard`.
+
+### 0.7.11 Picture start words (tests and pictures only, with `-uiTesting`)
+- `-open:<key>`: list, monthly, new, chooser, settings, log, guide, news, send, note. `-show:<key>`: talk, photo, ready, paragon (new list ways), learned (pretends 7 min), playlists, proof (an invented picture of a made bed), shouts (with `-open:settings`), beast-nod / beast-yawn / beast-roar / beast-wink. Also `-summary`, `-running`, `-day`, `-night`, and `-bottom` (a long page shows its lower half: the list page, the guide).
+- How it works pictures: `guide-lists`, `guide-chooser`, `guide-list`, `guide-list-2`, `guide-while`, `guide-run`, `guide-voice`, `guide-summary`, `guide-proof`, `guide-send`, `guide-shouts` (day and night each). The beast part shows the live `BeastMoodsRow`; keys, Siri have no picture. A part without its picture shows its lines alone.
+
+### 0.7.12 Signs added (see also "Signs in this app")
+- Lock + "Hard" / "HARD MODE": hard mode. Plum tick circle: a PARAGON action chosen for the new list. Camera + "Photo": this Beast Mode has a proof photo. Microphone line on the run screen: listening for "Beast, ...".
+
+### 0.7.13 Left open on purpose (not tried on a real device)
+- Sound on a real iPhone: the loops' loudness, the ducking and the return of other apps' music, a phone call in the middle.
+- AirPods: that their music stays in full quality while the iPhone's own microphone listens.
+- Voice commands in a noisy room and with the screen dark for a whole list; the first-time permission questions.
+- Siri phrases and the Action button.
+- The Music app on the Mac: the playlist list, start, pause, and the permission question.
+- Opening a `.beastlist` from Messages, Mail or AirDrop on both devices.
+- The proof photo with a real camera and iCloud slow or offline; two devices changing the same Beast Mode's photo.
+- Talk it in and From a photo with real voices and real handwriting.
+- PARAGON's snapshot file as a real PARAGON writes it.
