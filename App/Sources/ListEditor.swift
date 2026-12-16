@@ -45,6 +45,7 @@ struct ListEditor: View {
                     if !isNew { lowerButtons }
                 }.padding(8)
             }
+            .defaultScrollAnchor(RunMode.isUITest && RunMode.has("bottom") ? .bottom : .top)   // pictures: "-bottom" shows the lower half
         }
         .background(Look.page.ignoresSafeArea())
         #if os(macOS)

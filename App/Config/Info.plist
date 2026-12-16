@@ -69,7 +69,7 @@
 	<key>NSMotionUsageDescription</key>
 	<string>With AirPods on, Beast Mode reads how your head moves so that a double nod ticks the running task as done.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Beast Mode turns what you say into the tasks of a new list, and into Done, Skip and One more minute while a list runs. The words are worked out on this device.</string>
+	<string>Beast Mode turns what you say into the tasks of a new list, and into Done, Skip and One more minute while a list runs. While a list runs the words are worked out on this device only.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

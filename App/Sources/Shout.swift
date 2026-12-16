@@ -38,6 +38,8 @@ final class Shout: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     /// "<task name>. <quote>", then the beep.
     func taskStarted(_ task: String) {
         guard Self.wanted, !Self.quiet else { return }
+        // 0.7: the owner's own shouts (Settings › Voice › Your shouts); the seven the app came with until he changes them.
+        bag.use(AppHandles.store?.data.settings.shouts ?? QuoteBag.quotes)
         speak(QuoteBag.spoken(task: task, quote: bag.next()), beep: true)
     }
 
@@ -72,6 +74,12 @@ final class Shout: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     }
 
     private func speak(_ line: String, beep: Bool) {
+        // 0.7: Voice volume at "Off" — nothing is said; the beep (its own volume) still marks the start of a task.
+        guard Prefs.voiceVolume > 0, !line.isEmpty else {
+            voice.stopSpeaking(at: .immediate); current = nil
+            if beep, Prefs.tonesVolume > 0 { SoundDesk.shared.setVoice(true); play(beepSound) } else { over() }
+            return
+        }
         SoundDesk.shared.setVoice(true)          // the sound is set before the first word
         player?.stop(); player = nil
         current = nil
@@ -80,7 +88,7 @@ final class Shout: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
         u.voice = AVSpeechSynthesisVoice(language: "en-US")
         u.rate = AVSpeechUtteranceDefaultSpeechRate
         u.pitchMultiplier = 0.85
-        u.volume = 1
+        u.volume = Prefs.voiceVolume
         let id = ObjectIdentifier(u)
         current = id
         beepAfter = beep
@@ -94,7 +102,8 @@ final class Shout: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
 
     private func play(_ sound: Data) {
         player?.stop()
-        guard let p = try? AVAudioPlayer(data: sound) else { player = nil; over(); return }
+        guard Prefs.tonesVolume > 0, let p = try? AVAudioPlayer(data: sound) else { player = nil; over(); return }
+        p.volume = Prefs.tonesVolume
         p.delegate = self
         player = p
         if !p.play() { player = nil; over() }

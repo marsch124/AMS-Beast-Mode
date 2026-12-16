@@ -26,7 +26,7 @@ final class BackgroundSound: RunListener {
     /// A run's loop is meant to be sounding now.
     var isLoopOn: Bool { player != nil && shouldPlay }
 
-    private static func volume(_ s: BackSound) -> Float { s == .rain ? 0.3 : 0.22 }
+    private static func volume(_ s: BackSound) -> Float { (s == .rain ? 0.3 : 0.22) * Prefs.soundVolume }   // × the owner's slider (Settings › Volume)
     /// While the voice speaks the loop goes down to this share of its volume.
     private static let duckShare: Float = 0.3
 

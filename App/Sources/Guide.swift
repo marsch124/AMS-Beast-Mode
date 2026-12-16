@@ -31,6 +31,7 @@ struct SheetPage<Content: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) { content }.padding(8)
             }
+            .defaultScrollAnchor(RunMode.isUITest && RunMode.has("bottom") ? .bottom : .top)   // pictures: "-bottom" shows the lower half
         }
         .background(Look.page.ignoresSafeArea())
         #if os(macOS)
