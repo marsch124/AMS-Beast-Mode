@@ -12,6 +12,7 @@ struct ListsPage: View {
     @State private var showNews = false
     @State private var dragging: UUID?
     @State private var choosing = false
+    @State private var sending: BeastList?
 
     private var lists: [BeastList] { store.lists }
     private var full: Bool { lists.count >= Limits.maxLists }
@@ -24,7 +25,8 @@ struct ListsPage: View {
                 if lists.isEmpty { emptyCard } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 6)], spacing: 6) {
                         ForEach(lists) { list in
-                            ListCard(list: list, open: { editing = list }, start: { runs.start(list) })
+                            ListCard(list: list, open: { editing = list }, start: { runs.start(list) },
+                                     duplicate: { store.duplicate(list) }, send: { sending = list })
                                 .movable(list.id, dragging: $dragging, order: lists.map(\.id)) { from, to in
                                     var ids = lists.map(\.id)
                                     ids.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
@@ -51,6 +53,7 @@ struct ListsPage: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { newList(from: draft) }
             }
         }
+        .sheet(item: $sending) { list in SendListView(list: list) }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showHistory) { HistoryView() }
         .sheet(isPresented: $showGuide) { GuideView() }
@@ -67,12 +70,15 @@ struct ListsPage: View {
             case "log": showHistory = true
             case "guide": showGuide = true
             case "news": showNews = true
+            case "send": sending = store.lists.first
             default: break
             }
+            openArrived()
         }
         // Never while a list is open: that would throw away what is being typed.
         .onReceive(NotificationCenter.default.publisher(for: .beastNewList)) { _ in if editing == nil { newList() } }
         .onReceive(NotificationCenter.default.publisher(for: .beastShowSettings)) { _ in showSettings = true }
+        .onReceive(NotificationCenter.default.publisher(for: .beastDraftArrived)) { _ in openArrived() }
         .onReceive(NotificationCenter.default.publisher(for: .beastOpenList)) { note in
             if editing == nil, let id = note.object as? UUID, let list = store.lists.first(where: { $0.id == id }) { editing = list }
         }
@@ -162,14 +168,28 @@ struct ListsPage: View {
     }
 
     /// A new list in the list page: empty, or filled from a draft (0.7). Nothing is saved until Save there.
-    func newList(from draft: ListDraft? = nil) {
+    func newList(from draft: ListDraft? = nil, received: ListShare.Received? = nil) {
         guard !full else { store.say("7 of 7 lists. Remove one to add another."); return }
         guard editing == nil else { return }
         // The first colour no other list has.
         let used = Set(lists.map(\.paint))
         let paint = (0..<Paint.all.count).first { !used.contains($0) } ?? 0
-        editing = draft?.list(paint: paint) ?? BeastList(paint: paint, tasks: [BeastTask()])
+        var made = draft?.list(paint: received?.paint ?? paint) ?? BeastList(paint: paint, tasks: [BeastTask()])
+        if let r = received { made.sound = r.sound; made.hard = r.hard }
+        editing = made
         if let d = draft, d.leftOut > 0 { store.say("A list holds 7 tasks: \(d.leftOut) left out.") }
+    }
+}
+
+extension ListsPage {
+    /// A list file from a friend: opens as a NEW list, nothing saved until Save there.
+    func openArrived() {
+        guard let r = ListInbox.pending else { return }
+        ListInbox.pending = nil
+        guard editing == nil, !choosing, !showSettings, !showHistory, !showGuide, !showNews, sending == nil else {
+            store.say("Close the open list first, then open the file again."); return
+        }
+        newList(from: r.draft, received: r)
     }
 }
 
@@ -178,6 +198,8 @@ struct ListCard: View {
     let list: BeastList
     let open: () -> Void
     let start: () -> Void
+    var duplicate: () -> Void = {}
+    var send: () -> Void = {}
 
     var body: some View {
         let paint = Paint.of(list.paint)
@@ -207,5 +229,11 @@ struct ListCard: View {
         .background(alignment: .leading) { SpikeEdge().fill(Look.page).frame(width: 8).padding(.vertical, 6) }
         .background(paint.fill, in: RoundedRectangle(cornerRadius: 8))
         .contentShape(RoundedRectangle(cornerRadius: 8))
+        // Hidden gesture: the list page still has Duplicate and Send.
+        .contextMenu {
+            Button { open() } label: { Label("Open", systemImage: "square.and.pencil") }
+            Button { duplicate() } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
+            Button { send() } label: { Label("Send to a friend", systemImage: "paperplane.fill") }
+        }
     }
 }

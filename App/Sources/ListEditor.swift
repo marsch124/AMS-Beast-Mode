@@ -11,6 +11,7 @@ struct ListEditor: View {
     @State private var problem: String?
     @State private var dragging: UUID?
     @State private var askRemove = false
+    @State private var showSend = false
     @FocusState private var focus: UUID?
     enum RepeatMode { case never, weekly, monthly }
     @State private var mode: RepeatMode
@@ -49,6 +50,7 @@ struct ListEditor: View {
         #if os(macOS)
         .frame(width: 480, height: 700)
         #endif
+        .sheet(isPresented: $showSend) { SendListView(list: draft) }
         .confirmationDialog("Remove \(draft.name)?", isPresented: $askRemove, titleVisibility: .visible) {
             Button("Remove list", role: .destructive) { removeList() }
             Button("Cancel", role: .cancel) {}
@@ -326,6 +328,8 @@ struct ListEditor: View {
         HStack(spacing: 6) {
             Button { duplicate() } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
                 .buttonStyle(SlabButton(Paint.of(5), size: 17, height: 36)).accessibilityIdentifier("duplicateList")
+            Button { showSend = true } label: { Label("Send", systemImage: "paperplane.fill") }
+                .buttonStyle(SlabButton(Paint.of(1), size: 17, height: 36)).accessibilityIdentifier("sendList")
             Button { askRemove = true } label: { Label("Remove list", systemImage: "trash.fill") }
                 .buttonStyle(SlabButton(Paint.of(4), size: 17, height: 36)).accessibilityIdentifier("removeList")
         }
@@ -400,11 +404,7 @@ struct ListEditor: View {
     private func duplicate() {
         guard store.lists.count < Limits.maxLists else { problem = "7 of 7 lists. Remove one to add another."; return }
         guard save() else { return }
-        var copy = draft
-        copy.id = UUID(); copy.name += " 2"; copy.calendarEventID = nil; copy.inCalendar = false
-        copy.tasks = copy.tasks.map { BeastTask(name: $0.name, minutes: $0.minutes) }
-        guard store.save(copy) else { return }
-        store.say("Duplicated as \(copy.name).")
+        guard store.duplicate(draft) != nil else { return }
         dismiss()
     }
 

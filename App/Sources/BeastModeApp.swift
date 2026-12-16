@@ -101,6 +101,16 @@ struct RootView: View {
             // "Tap to start": the list starts at once (unless another one is running — then that one shows).
             if let id = note.object as? UUID, let list = store.lists.first(where: { $0.id == id }) { runs.finished = nil; runs.start(list) }
         }
+        .onOpenURL { url in
+            // A list from a friend (".beastlist"). Other links are left alone.
+            guard url.isFileURL, url.pathExtension.lowercased() == "beastlist" else { return }
+            guard let received = ListInbox.read(url) else { store.say("That file is not a Beast Mode list."); return }
+            if (runs.showing && runs.run != nil) || runs.finished != nil {
+                store.say("Close the open list first, then open the file again."); return
+            }
+            ListInbox.pending = received
+            NotificationCenter.default.post(name: .beastDraftArrived, object: received)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .beastOpenRun)) { _ in if runs.run != nil { runs.showing = true } }
         // A reminder tapped while the app was closed: now the screens can hear it.
         .onAppear { Reminders.shared.screenIsReady() }
