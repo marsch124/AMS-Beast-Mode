@@ -63,6 +63,8 @@ struct SummaryView: View {
                         .lineLimit(2).minimumScaleFactor(0.5).accessibilityIdentifier("summaryListName")
                 }.accessibilityIdentifier("summaryTitle")
                 RunFacts(record: record)
+                // 0.7: the proof photo — the run as the store holds it now (it changes when a photo is kept).
+                ProofPhotoSection(record: store.runs.first { $0.id == record.id } ?? record)
                 Button { runs.finished = nil } label: { HStack(spacing: 8) { Image(systemName: "checkmark"); Text("DONE"); KeyHint(key: "↩") } }
                     .buttonStyle(SlabButton(Paint.of(1), size: 24, height: 46)).keyboardShortcut(.defaultAction).accessibilityIdentifier("summaryDone")
             }
@@ -103,7 +105,12 @@ struct HistoryView: View {
         #if os(macOS)
         .frame(width: 480, height: 640)
         #endif
+        // Pictures: "-open:log -show:proof" opens the first row with an invented proof photo.
+        .onAppear { if ProofPicture.invented { open = store.runs.first?.id } }
     }
+
+    /// Pictures only: the first row stands in with an invented proof photo.
+    private func invented(_ run: RunRecord) -> Bool { ProofPicture.invented && run.id == store.runs.first?.id }
 
     private func row(_ run: RunRecord) -> some View {
         let paint = Paint.of(run.paint)
@@ -117,6 +124,10 @@ struct HistoryView: View {
                             .font(.caption.weight(.bold)).foregroundStyle(paint.ink)
                     }
                     Spacer()
+                    if run.photo != nil || invented(run) {
+                        Label("Photo", systemImage: "camera.fill").font(.caption.weight(.heavy)).foregroundStyle(paint.ink)
+                            .accessibilityIdentifier("logPhoto-\(run.listName)")
+                    }
                     Label(open == run.id ? "Less" : "More", systemImage: open == run.id ? "chevron.up" : "chevron.down")
                         .font(.caption.weight(.heavy)).foregroundStyle(paint.ink)
                 }
@@ -124,7 +135,8 @@ struct HistoryView: View {
             }.buttonStyle(.plain).accessibilityIdentifier("log-\(run.listName)")
             if open == run.id {
                 RunFacts(record: run)
-                Button { store.remove(run) } label: { Label("Remove from log", systemImage: "trash.fill") }
+                if run.photo != nil || invented(run) { ProofPhotoBlock(record: run, invented: invented(run)) }
+                Button { store.remove(run); store.removePhotoFile(of: run) } label: { Label("Remove from log", systemImage: "trash.fill") }
                     .buttonStyle(SlabButton(Paint.of(4), size: 15, height: 32))
             }
         }
