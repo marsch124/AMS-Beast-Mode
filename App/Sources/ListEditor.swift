@@ -160,7 +160,8 @@ struct ListEditor: View {
 
     private var hasTime: Binding<Bool> {
         Binding(get: { draft.startMinute != nil }, set: { on in
-            draft.startMinute = on ? (draft.startMinute ?? 7 * 60) : nil
+            // Screen tests: 23:59, so the list's one day is today at any hour (07:00 would be tomorrow after 7).
+            draft.startMinute = on ? (draft.startMinute ?? (RunMode.isUITest ? 23 * 60 + 59 : 7 * 60)) : nil
             if !on { draft.inCalendar = false }
         })
     }

@@ -588,13 +588,16 @@ final class Store: ObservableObject {
 
     /// Archives a list as it is stored: off the front page, no reminders, no Siri start, not one of the seven; its
     /// calendar event is taken out. Its finished Beast Modes stay in the log. The message carries Undo.
-    func archive(_ list: BeastList) {
-        guard var l = data.lists.first(where: { $0.id == list.id && !$0.isRemoved && !$0.isArchived }) else { return }
+    /// `announce: false` (0.9, a one-off list archived by itself after its run): no message — the summary says it.
+    /// True when it was archived.
+    @discardableResult
+    func archive(_ list: BeastList, announce: Bool = true) -> Bool {
+        guard var l = data.lists.first(where: { $0.id == list.id && !$0.isRemoved && !$0.isArchived }) else { return false }
         l.archivedAt = Date.stamp
-        guard put(l, in: \.lists, action: "archived") else { return }
+        guard put(l, in: \.lists, action: announce ? "archived" : "archived after its run") else { return false }
         let name = l.name.isEmpty ? "The list" : l.name
-        say("\(name) archived.") { [weak self] in self?.bringBack(l) }
-        guard l.calendarEventID != nil else { return }
+        if announce { say("\(name) archived.") { [weak self] in self?.bringBack(l) } }
+        guard l.calendarEventID != nil else { return true }
         Task { @MainActor in
             // An archived list is "not in the calendar": this takes its event out. On trouble the event's name is kept for a later try.
             let result = await CalendarSync.apply(l)
@@ -604,6 +607,7 @@ final class Store: ObservableObject {
             }
             if let p = result.problem { self.say(p) }
         }
+        return true
     }
 
     /// Brings an archived list back to the front page, last in the row; with "Show in Calendar" on it gets its

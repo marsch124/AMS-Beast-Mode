@@ -75,6 +75,7 @@ enum GuideParts {
                 "As each task starts, a voice says its name and a shout, then beeps; when the list is done, four happy notes play.",
                 "Pause stops the clock and Skip moves on; a hard list has neither.",
                 "At the bottom: the next task, when it all ends, and a microphone line when it listens.",
+                "Headphones with a song: what the list's Spotify music plays now.",
             ]),
             GuidePart(key: "voice", title: "Talk to the app while it runs", symbol: "mic.fill", tint: Paint.of(1).fill, lines: [
                 "Say Beast, done, Beast, skip, Beast, one more minute, Beast, pause or Beast, continue.",
@@ -93,6 +94,7 @@ enum GuideParts {
                 "You see how many tasks are done, the time, and late or early.",
                 "Every task shows its real minutes against the planned ones.",
                 "Done closes it; the Log in Settings keeps every Beast Mode.",
+                "A list set for one day moves to Archived when run to its end; Undo on the summary brings it back.",
                 "A lock and HARD MODE shows a hard run.",
             ]),
             GuidePart(key: "proof", title: "The proof photo", symbol: "camera.fill", tint: Paint.of(5).fill, lines: [

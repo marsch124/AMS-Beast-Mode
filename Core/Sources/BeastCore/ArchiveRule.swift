@@ -1,0 +1,28 @@
+import Foundation
+
+/// 0.9: a real one-off — a list set for ONE day with a start time, Repeat: Never — is done for good once it was run
+/// to its end on or after that day, so it moves to Archived by itself. Not when the run was cut short with End,
+/// never a repeating list, never a list without a start time (that one is started by hand, again and again), and
+/// not after a try-out run BEFORE its day.
+public enum ArchiveRule {
+    /// `completed` = the last task was ticked Done or Skipped (not ended with End).
+    /// `startedOn` = the day the run started, "yyyy-MM-dd" (as `Schedule.dayString` gives it).
+    public static func afterRun(_ list: BeastList, completed: Bool, startedOn: String) -> Bool {
+        guard completed, !list.repeats, list.startMinute != nil, let day = list.day, !list.isArchived, !list.isRemoved else { return false }
+        return startedOn >= day   // "yyyy-MM-dd" sorts as the days do
+    }
+}
+
+/// 0.9: the "now playing" line of the run screen — when it shows, and what it says.
+public enum NowPlayingRule {
+    /// "song · artist" (only the song without an artist), or nil = no line. It shows only while THIS run's
+    /// Spotify music plays: the run's music really started, the run is not paused, Spotify is not paused, there is
+    /// a song — and, where Spotify tells which playlist it plays (`context`; nil = not told), it is the list's own.
+    public static func line(track: String?, artist: String?, musicStarted: Bool, runPaused: Bool, spotifyPaused: Bool,
+                            context: String?, playlist: String) -> String? {
+        let name = ListDraft.tidy(track ?? "")
+        guard musicStarted, !runPaused, !spotifyPaused, !name.isEmpty, context == nil || context == playlist else { return nil }
+        let by = ListDraft.tidy(artist ?? "")
+        return by.isEmpty ? name : "\(name) · \(by)"
+    }
+}

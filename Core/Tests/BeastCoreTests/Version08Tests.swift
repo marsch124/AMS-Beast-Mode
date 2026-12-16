@@ -47,6 +47,40 @@ final class Version08Tests: XCTestCase {
         XCTAssertEqual(AppData.currentFormat, 4)
     }
 
+    /// 0.9: a list set for one day with a time moves to Archived after a finished run; a list without a start
+    /// time, a repeating one, or a run cut short, does not.
+    func testArchiveAfterRun() {
+        let once = BeastList(name: "Before a trip", tasks: [BeastTask(name: "Pack")], startMinute: 600, day: "2026-12-20")
+        let noTime = BeastList(name: "Desk raid", tasks: [BeastTask(name: "Clear")])
+        let weekly = BeastList(name: "Morning attack", tasks: [BeastTask(name: "Bed")], weekdays: [1, 3])
+        let monthly = BeastList(name: "Garage raid", tasks: [BeastTask(name: "Sweep")], monthDay: 1)
+        XCTAssertTrue(ArchiveRule.afterRun(once, completed: true, startedOn: "2026-12-20"))
+        XCTAssertTrue(ArchiveRule.afterRun(once, completed: true, startedOn: "2027-01-02"))     // run late: still done
+        XCTAssertFalse(ArchiveRule.afterRun(once, completed: true, startedOn: "2026-12-19"))    // a try-out before its day
+        XCTAssertFalse(ArchiveRule.afterRun(noTime, completed: true, startedOn: "2026-12-20"))  // started by hand: stays
+        XCTAssertFalse(ArchiveRule.afterRun(once, completed: false, startedOn: "2026-12-20"))   // ended with End
+        XCTAssertFalse(ArchiveRule.afterRun(weekly, completed: true, startedOn: "2026-12-20"))
+        XCTAssertFalse(ArchiveRule.afterRun(monthly, completed: true, startedOn: "2026-12-20"))
+        var gone = once; gone.archivedAt = Date()
+        XCTAssertFalse(ArchiveRule.afterRun(gone, completed: true, startedOn: "2026-12-20"))
+    }
+
+    /// 0.9: the now-playing line shows only while this run's own music plays.
+    func testNowPlayingLine() {
+        let list = "spotify:playlist:" + id
+        func line(_ track: String? = "Iron Morning", _ artist: String? = "The Invented Band", started: Bool = true, runPaused: Bool = false,
+                  spotifyPaused: Bool = false, context: String? = nil) -> String? {
+            NowPlayingRule.line(track: track, artist: artist, musicStarted: started, runPaused: runPaused, spotifyPaused: spotifyPaused,
+                                context: context, playlist: list)
+        }
+        XCTAssertEqual(line(), "Iron Morning · The Invented Band")
+        XCTAssertEqual(line(context: list), "Iron Morning · The Invented Band")
+        XCTAssertEqual(line("Iron\nMorning ", ""), "Iron Morning")
+        XCTAssertNil(line(started: false)); XCTAssertNil(line(runPaused: true)); XCTAssertNil(line(spotifyPaused: true))
+        XCTAssertNil(line(nil)); XCTAssertNil(line("  "))
+        XCTAssertNil(line(context: "spotify:album:" + id))    // other music than the list's playlist
+    }
+
     func testArchive() {
         let c = Schedule.calendar()
         let now = Date(timeIntervalSince1970: 1_800_000_000)

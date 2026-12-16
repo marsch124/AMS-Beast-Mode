@@ -17,6 +17,10 @@ final class Music: ObservableObject, RunListener {
     /// Something went wrong after the run was over (the music could not be stopped): the front page shows it until OK.
     @Published var leftOver: String?
 
+    /// 0.9: "song · artist" while THIS run's Spotify music plays; nil = no line. iPhone: Spotify tells it through
+    /// the link while that is up (no link, no line). Mac: asked every 5 seconds. Pictures: an invented song.
+    @Published private(set) var nowPlaying: String? = Prefs.quiet && RunMode.has("nowPlaying") ? "Iron Morning · The Invented Band" : nil
+
     /// The run that is running now.
     private var currentRun: UUID?
     private var uri = ""
@@ -37,13 +41,53 @@ final class Music: ObservableObject, RunListener {
 
     private func owns(_ id: UUID) -> Bool { opened == id || played == id }
 
+    // MARK: Now playing (0.9)
+
+    /// What Spotify plays now. Shown only while this run's music really plays: the run is on and not paused, its
+    /// music has started, Spotify is not paused, and (where Spotify tells it) it still plays this list's playlist.
+    func spotifyPlays(track: String?, artist: String?, paused: Bool, context: String?) {
+        guard !Prefs.quiet else { return }
+        // When it shows and what it says is a rule of its own (BeastCore, tested).
+        let line = NowPlayingRule.line(track: track, artist: artist, musicStarted: currentRun != nil && played == currentRun,
+                                       runPaused: wasPaused, spotifyPaused: paused, context: context, playlist: uri)
+        if nowPlaying != line { nowPlaying = line }
+    }
+
+    private func hideNowPlaying() { if !Prefs.quiet, nowPlaying != nil { nowPlaying = nil } }
+
+    #if os(macOS)
+    private var asker: Task<Void, Never>?
+    /// The Mac asks Spotify every 5 seconds while this run is on (nothing is asked while it is paused or its
+    /// music has not started). One question at a time, away from the main thread.
+    /// Started anew (so it asks at once, not up to 5 seconds later) when the music has started and at Resume —
+    /// `after`: a moment for Spotify to get going first.
+    private func askNowPlaying(for id: UUID, after: UInt64 = 0) {
+        asker?.cancel()
+        asker = Task { @MainActor [weak self] in
+            if after > 0 { try? await Task.sleep(nanoseconds: after) }
+            while !Task.isCancelled, let self, self.currentRun == id {
+                if self.played == id, !self.wasPaused {
+                    let now = await MusicBox.nowPlaying()
+                    guard !Task.isCancelled, self.currentRun == id else { break }
+                    self.spotifyPlays(track: now?.track, artist: now?.artist, paused: now == nil, context: nil)
+                } else { self.hideNowPlaying() }
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+            }
+        }
+    }
+    #endif
+
     func runStarted(_ run: ActiveRun) {
         currentRun = run.id
         opened = nil; played = nil; ask = nil
         wasPaused = false; startOnResume = false; problem = nil; canRetry = false; leftOver = nil
         uri = run.playlist ?? ""
         // Only a real Spotify playlist is ever handed on (a 0.7 Apple Music name is no music).
+        hideNowPlaying()
         guard SpotifyLink.isPlaylistURI(uri), !Prefs.quiet else { uri = ""; return }
+        #if os(macOS)
+        askNowPlaying(for: run.id)
+        #endif
         play(run: run.id, playOn: false)
     }
 
@@ -75,6 +119,7 @@ final class Music: ObservableObject, RunListener {
                 self.opened = id; self.problem = nil; self.canRetry = false
                 #if os(macOS)
                 self.played = id   // the Mac looked: Spotify says it is playing
+                self.askNowPlaying(for: id)   // the song line at once
                 #endif
                 // Paused while Spotify was being asked: follow suit at once.
                 let paused = AppHandles.runs?.run.map { $0.id == id && $0.isPaused } ?? false
@@ -149,6 +194,9 @@ final class Music: ObservableObject, RunListener {
         wasPaused = run.isPaused
         uri = run.playlist ?? ""
         guard SpotifyLink.isPlaylistURI(uri) else { uri = ""; played = nil; return }
+        #if os(macOS)
+        askNowPlaying(for: run.id)
+        #endif
         if UserDefaults.standard.string(forKey: Self.playedKey) == run.id.uuidString {
             played = run.id
         } else {
@@ -161,17 +209,22 @@ final class Music: ObservableObject, RunListener {
         guard currentRun == run.id, run.isPaused != wasPaused else { return }   // +1 min changes nothing here
         wasPaused = run.isPaused
         if run.isPaused {
+            hideNowPlaying()
             if owns(run.id) { MusicBox.pause(for: run.id) }
         } else if startOnResume {
             startOnResume = false; problem = nil
             play(run: run.id, playOn: false)
         } else if owns(run.id) {
-            MusicBox.resume(for: run.id)
+            MusicBox.resume(for: run.id)   // iPhone: once Spotify plays on, the song line is asked for afresh
+            #if os(macOS)
+            askNowPlaying(for: run.id, after: 1_200_000_000)   // the song line right after Resume
+            #endif
         }
     }
 
     func runEnded(_ record: RunRecord, completed: Bool) {
         let mine = owns(record.id)
+        if currentRun == record.id { hideNowPlaying() }
         if currentRun == record.id { currentRun = nil; problem = nil; canRetry = false; ask = nil; startOnResume = false }
         guard mine else { return }
         opened = nil; played = nil
@@ -237,12 +290,26 @@ enum MusicBox {
     /// The Mac's "control Spotify" question was answered No (errAEEventNotPermitted).
     private static let notPermitted = -1743
 
+    /// The compiled scripts, by their words. Read and written on `queue` only.
+    nonisolated(unsafe) private static var compiled: [String: NSAppleScript] = [:]
+
     /// Runs a script on the queue: what it gave back, and the error number when it failed.
     private static func run(_ source: String) async -> (result: NSAppleEventDescriptor?, error: Int?) {
         await withCheckedContinuation { (c: CheckedContinuation<(result: NSAppleEventDescriptor?, error: Int?), Never>) in
             queue.async {
                 var error: NSDictionary?
-                let result = NSAppleScript(source: source)?.executeAndReturnError(&error)
+                // Each script is compiled once and kept (the song is asked every 5 seconds); only ever touched on this queue.
+                var script = compiled[source]
+                if script == nil, let fresh = NSAppleScript(source: source), fresh.compileAndReturnError(&error) {
+                    if compiled.count >= 12 { compiled.removeAll() }
+                    compiled[source] = fresh; script = fresh
+                }
+                var result = script?.executeAndReturnError(&error)
+                if error != nil, compiled[source] != nil {
+                    // A kept script can go dead (Spotify was quit and opened again): drop it and run it once, fresh.
+                    compiled[source] = nil; error = nil
+                    result = NSAppleScript(source: source)?.executeAndReturnError(&error)
+                }
                 if let error { c.resume(returning: (nil, (error[NSAppleScript.errorNumber] as? Int) ?? -1)) }
                 else { c.resume(returning: (result, result == nil ? -1 : nil)) }
             }
@@ -304,6 +371,16 @@ enum MusicBox {
     }
 
     /// `runID`: the run this is done for, so a line about it never lands on another run's screen.
+    #if os(macOS)
+    /// The song Spotify plays now, or nil when it is not running or not playing.
+    static func nowPlaying() async -> (track: String, artist: String)? {
+        let r = await run("if \(app) is running then\ntell \(app)\nif player state is playing then return (name of current track) & linefeed & (artist of current track)\nend tell\nend if\nreturn \"\"")
+        guard let text = r.result?.stringValue, !text.isEmpty else { return nil }
+        let parts = text.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
+        return (String(parts[0]), parts.count > 1 ? String(parts[1]) : "")
+    }
+    #endif
+
     @MainActor static func pause(for runID: UUID?) {
         #if os(iOS)
         SpotifyRemote.shared.send(.pause, for: runID)

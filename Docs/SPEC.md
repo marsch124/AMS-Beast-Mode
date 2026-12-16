@@ -472,3 +472,44 @@ Before: 0.7 (12). Now 0.8 (13). Two things: a list's music comes from Spotify (A
 - Spotify on the Mac: the "control Spotify" question, start, pause, play on, and whether Apple's check accepts the temporary exception for Spotify in a TestFlight build.
 - The name lookup with no internet; a private playlist (Spotify may give no name for it).
 - Archive with two devices at the same moment; the calendar event of an archived list with Calendar access off.
+
+## 0.9 (16 Dec 2026) - file format 4 (unchanged)
+
+Before: 0.8 (13). Now 0.9 (14). Two things: a "now playing" line on the run screen, and a list set for one day moves to Archived by itself after a finished run. No stored field is new, so the file format stays 4.
+
+### 0.9.1 Now playing (`Music.nowPlaying`, `Music.spotifyPlays`)
+- A small line on the run screen: headphones, then "<song> · <artist>" (only the song when Spotify gives no artist), footnote size, semibold, soft colour, one line, cut at the end when too long. Accessibility id `nowPlaying`, read as "Now playing: …".
+- Place: under the buttons, where the music's trouble line sits, above the bottom card. A trouble line (0.8.4) always wins: the song line shows only when there is none.
+- Shown only while THIS run's Spotify music plays: the run is on and not paused, its music REALLY started (0.8.4), Spotify says it is not paused, and - on the iPhone, where Spotify tells it - the song comes from the list's playlist (`contextURI` equals the list's `spotify:playlist:…`). Otherwise there is no line. It goes at Pause, at the end and at a new start.
+- iPhone (`SpotifyRemote`, `SPTAppRemotePlayerStateDelegate`): when the link comes up, the app asks the player state once and subscribes to its changes. Spotify is never opened for this, and no link is made for it: the link exists as in 0.8 (after a start, and again when the app comes to the front while the run's music is on). No link (failed, dropped, let go in the background) = no line.
+- Mac: every 5 seconds while the run is on, its music has started and it is not paused, one AppleScript asks Spotify (only when it is running and `player state is playing`) for `name of current track` and `artist of current track`; on the same one-at-a-time queue as the other scripts, away from the main thread. Not playing or not running = no line. The Mac cannot tell which playlist a song is from.
+- Names are made one line, at most 60 letters each (`ListDraft.tidy`). When the line shows and what it says is one rule in BeastCore (`NowPlayingRule.line`), tested.
+- iPhone details: Spotify's state is read with care (the playlist address and the song can be missing; a missing one is "no playlist told" / "no song", never a crash). If Spotify refuses to tell its changes, the app asks once more after a second; refused again, no line shows until the link is made anew (a song that never changes would be wrong). After a Resume that went through the link, the state is asked afresh 0.7 seconds later.
+- Mac details: the song is also asked at once when the music has started and 1.2 seconds after Resume, not only every 5 seconds; at Pause the line goes at once. Every AppleScript is compiled once and kept, and run on the one serial queue.
+- Pictures and tests: Spotify is never asked. `-nowPlaying` (with `-running`) shows the invented "Iron Morning · The Invented Band".
+
+### 0.9.2 Archive after it is done (`ArchiveRule.afterRun`, `RunCenter.end`)
+- The rule (BeastCore): a list is archived after a run when the run was completed (the last task ticked Done or Skipped - by button, key, nod or voice), the list is a real one-off - Repeat: Never WITH a start time and its one day (`startMinute` and `day` both set) - the run STARTED on that day or later (a try-out run before its day does not count; `startedOn >= day`), and it is neither archived nor removed. Not after End (also the End that skips the rest). Never a Weekly or Monthly list. Never a list without a start time: that one is started by hand, again and again, and stays.
+- When: right after the finished Beast Mode is kept in the log. The list as it is stored is archived exactly as Archive does (0.8.7): `archivedAt` set, off the front page, reminders planned anew without it, its calendar event taken out, no Siri start, not one of the seven. The log line reads "archived after its run". No message at the bottom of the screen: the summary says it.
+- If the list is gone or already archived by then (another device), nothing happens.
+- Summary: a card between the facts and the proof photo: the archive box (ochre), "Moved to Archived", under it "It was set for one day, and it is done.", and a small moss button Undo (turn-back arrow). Ids `movedToArchived`, `movedToArchivedUndo`.
+- Undo = Bring back (0.8.7): the list returns last on the front page, with a new calendar event when Show in Calendar is on, and "<name> is back." shows. At 7 lists it is refused with "7 of 7 lists. Archive or remove one first." and the card stays. After Undo the card is gone.
+- App closed while that summary was on: the list's id is kept on the device (`movedToArchiveList`, cleared when the summary is closed or Undo is used). At the next start the front page shows a card once: archive box, "<name> moved to Archived after its run.", Undo and OK (ids `archiveNote`, `archiveNoteUndo`, `archiveNoteOK`). It goes with OK, Undo or the next start of a list, and is not shown again.
+- Mac: Done on the summary shares the Return key with Done on the run screen. A Return that is a key repeat, or that comes within 1 second of the summary showing, is ignored, so the summary (and this card) is not closed unseen. A click always works.
+- The card belongs to the run that just ended: it is gone once the summary is closed or another list starts. The list can then still be brought back from Archived (n).
+- A run restored after the app was closed and then finished is treated the same. A device still on 0.8 does not archive by itself, and shows a list archived by a 0.9 device as archived (same format).
+
+### 0.9.3 Tests
+- BeastCore `Version08Tests.testArchiveAfterRun`: a list set for one day with a time → archived after a finished run on its day or later; run before its day → not; without a start time → not; ended with End → not; weekly, monthly, already archived → not.
+- Screen test `ArchiveAfterRunUITests`: build a one-task list with a start time and no repeat, run it to its end, the summary shows `movedToArchived`, Undo makes it go, and the list is on the front page ("1 of 7 lists", no Archived button).
+
+- BeastCore `testNowPlayingLine`: song and artist, song alone, not before the music started, not while the run or Spotify is paused, not without a song, not for other music than the list's playlist.
+
+### 0.9.4 Signs added, pictures
+- Headphones + song: what this run's Spotify music plays now. The archive box on the summary: the list moved to Archived.
+- Picture start words new: `-nowPlaying`, `-movedToArchive` (with `-summary`).
+- No guide picture was retaken: `guide-run` and `guide-summary` show a run without music and a repeating list, where neither new line appears.
+
+### 0.9.5 Left open on purpose (not tried on a real device)
+- Now playing with a real Spotify on the iPhone (the subscription, the playlist check, the line after the screen was dark) and on the Mac (the 5-second asking, a song name with unusual letters).
+- Archive after a run with two devices open at the same moment. Known and left: when the other device changes the list (for instance gives it a new day) in the very moment the run ends here, this device still archives it from what it knew; the newer change wins the merge as a whole, so the list may come back un-archived, or the other device's change may be lost. Rare; not handled.

@@ -24,6 +24,10 @@ struct ListsPage: View {
             VStack(alignment: .leading, spacing: 6) {
                 header
                 if let line = music.leftOver { musicCard(line) }
+                if let id = runs.archiveNote, let list = store.archived.first(where: { $0.id == id }) {
+                    // Brought back or removed meanwhile (here or on another device): the note is over for good.
+                    archiveNoteCard(list).onDisappear { if !store.archived.contains(where: { $0.id == id }) { runs.archiveNote = nil } }
+                }
                 if let r = runs.run { runningCard(r) }
                 if lists.isEmpty { emptyCard } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 6)], spacing: 6) {
@@ -129,6 +133,20 @@ struct ListsPage: View {
             Image(systemName: "gearshape.fill").font(.system(size: 30, weight: .bold))
                 .frame(width: 46, height: 46).foregroundStyle(Look.fur).contentShape(Rectangle())   // the cog alone, no grey block (0.4)
         }.buttonStyle(.plain).accessibilityLabel("Settings").accessibilityIdentifier("openSettings")
+    }
+
+    /// 0.9: the app was closed on the summary that said "Moved to Archived": said once more here, with Undo.
+    private func archiveNoteCard(_ list: BeastList) -> some View {
+        HStack(spacing: 8) {
+            IconSquare(symbol: "archivebox.fill", fill: Paint.of(3).fill, ink: Paint.of(3).ink)
+            Text("\(list.name.isEmpty ? "A list" : list.name) moved to Archived after its run.").font(.subheadline.weight(.semibold)).foregroundStyle(Look.text)
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("archiveNote")
+            Button { runs.undoArchiveNote() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
+                .buttonStyle(SlabButton(Paint.of(2), size: 15, height: 30)).fixedSize().accessibilityIdentifier("archiveNoteUndo")
+            Button("OK") { runs.archiveNote = nil }
+                .buttonStyle(SlabButton(Paint.of(5), size: 15, height: 30)).fixedSize().accessibilityIdentifier("archiveNoteOK")
+        }.beastCard()
     }
 
     /// 0.8: the music could not be stopped when a list ended (Spotify was out of reach): it stays here until OK.

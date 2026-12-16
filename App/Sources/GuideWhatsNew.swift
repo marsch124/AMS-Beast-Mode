@@ -6,6 +6,34 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.9", date: "16 Dec 2026", groups: [
+            WhatsNewGroup(title: "Now playing", symbol: "headphones", lines: [
+                "New on the run screen: a small line with headphones shows the song and the artist that Spotify plays, such as Iron Morning · The Invented Band. Before, the run screen did not say what was playing.",
+                "It shows only while this list's own Spotify music plays. It is hidden while the list is paused, before the music has started, and after the end.",
+                "It sits under the buttons, above the card with the next task. It is small and soft on purpose.",
+                "A line about trouble with the music (Spotify did not start the music, and the like) always comes first: the song line never replaces it.",
+                "iPhone: Spotify tells Beast Mode each new song while the two apps are linked. Spotify is never opened just for this line. The line shows only while that link is up: after the screen was dark, or when Spotify stopped answering, there is no line, and it returns only once the link is back (Beast Mode in front again while the music plays).",
+                "iPhone: if you switch to other music in Spotify, the line is hidden: it shows only songs of the list's playlist.",
+                "Mac: Beast Mode asks the Spotify app which song plays when the music starts, after Resume, and every 5 seconds in between, only while the list runs and is not paused.",
+                "The file format is unchanged (4): no need to update both devices at the same moment.",
+            ]),
+            WhatsNewGroup(title: "Archive after it is done", symbol: "archivebox.fill", lines: [
+                "A list set for one day (a start time, Repeat set to Never) now moves to Archived by itself when you have run it to its end. Before, it stayed on the front page until you archived or removed it.",
+                "Run to its end means: the last task was ticked Done or Skipped. A run stopped with End does not move the list.",
+                "A try-out run before the list's day does not move it either: only a run on its day or later.",
+                "If the app is closed while the summary shows, the front page says it once more at the next start, with Undo and OK.",
+                "Mac: Return on the last task no longer closes the summary by accident. Return is ignored for one second after the summary shows, and while the key is held down.",
+                "Lists that repeat (Weekly or Monthly) are never moved. A list without a start time, which you start by hand, is never moved either.",
+                "The summary shows one line, Moved to Archived, with a button Undo. Undo brings the list back to the front page at once.",
+                "Later you can still bring it back from Archived (n) on the front page, as any archived list.",
+                "As with Archive: the list's reminders stop, its calendar event is taken out, Siri cannot start it, and it no longer counts as one of the seven.",
+                "The log keeps the Beast Mode you just ran.",
+            ]),
+            WhatsNewGroup(title: "How it works", symbol: "questionmark.circle.fill", lines: [
+                "Beast Mode running: the song line is added. The end and the log: Moved to Archived is added.",
+                "Signs in this app: headphones (the song that plays) is new.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.8", date: "16 Dec 2026", groups: [
             WhatsNewGroup(title: "Update both devices together", symbol: "arrow.triangle.2.circlepath", lines: [
                 "The data file is now format 4 (before: 3). Update the iPhone and the Mac together. A device still on 0.7 shows Update this device first once a new one has saved.",

@@ -54,6 +54,16 @@ struct SummaryView: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var runs: RunCenter
     let record: RunRecord
+    @State private var shownAt = Date()
+
+    /// Done closes the summary. On the Mac, Return also ticked the last task: a Return still held down (a key
+    /// repeat) or pressed within a second of the summary showing is ignored, so it is not closed unseen.
+    private func close() {
+        #if os(macOS)
+        if NSApp.currentEvent?.type == .keyDown, NSApp.currentEvent?.isARepeat == true || Date().timeIntervalSince(shownAt) < 1 { return }
+        #endif
+        runs.finished = nil
+    }
 
     var body: some View {
         ScrollView {
@@ -67,15 +77,30 @@ struct SummaryView: View {
                         .lineLimit(2).minimumScaleFactor(0.5).accessibilityIdentifier("summaryListName")
                 }.accessibilityIdentifier("summaryTitle")
                 RunFacts(record: record)
+                // 0.9: a one-off list run to its end went to Archived by itself — one line, with Undo.
+                if runs.movedToArchive == record.listID {
+                    HStack(spacing: 8) {
+                        IconSquare(symbol: "archivebox.fill", fill: Paint.of(3).fill, ink: Paint.of(3).ink, side: 28)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Moved to Archived").font(.subheadline.weight(.bold)).foregroundStyle(Look.text)
+                            Text("It was set for one day, and it is done.").font(.caption).foregroundStyle(Look.soft)
+                        }.accessibilityElement(children: .combine).accessibilityIdentifier("movedToArchived")
+                        Spacer(minLength: 4)
+                        Button { runs.undoMoveToArchive() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
+                            .buttonStyle(SlabButton(Paint.of(2), size: 15, height: 30)).fixedSize()
+                            .accessibilityIdentifier("movedToArchivedUndo")
+                    }.beastCard(pad: 8)
+                }
                 // 0.7: the proof photo — the run as the store holds it now (it changes when a photo is kept).
                 ProofPhotoSection(record: store.runs.first { $0.id == record.id } ?? record)
-                Button { runs.finished = nil } label: { HStack(spacing: 8) { Image(systemName: "checkmark"); Text("DONE"); KeyHint(key: "↩") } }
+                Button { close() } label: { HStack(spacing: 8) { Image(systemName: "checkmark"); Text("DONE"); KeyHint(key: "↩") } }
                     .buttonStyle(SlabButton(Paint.of(1), size: 24, height: 46)).keyboardShortcut(.defaultAction).accessibilityIdentifier("summaryDone")
             }
             .padding(12).frame(maxWidth: 520).frame(maxWidth: .infinity)
         }
         .background(Look.page.ignoresSafeArea())
         .sensoryFeedback(.success, trigger: record.id)
+        .onAppear { shownAt = Date() }
     }
 }
 

@@ -76,3 +76,46 @@ final class ArchiveUITests: XCTestCase {
         XCTAssertFalse(app.buttons["archivedOpen"].exists)
     }
 }
+
+/// 0.9: a list set for one day with a start time moves to Archived after it was run to its end; the summary says so, with Undo.
+final class ArchiveAfterRunUITests: XCTestCase {
+    func testOneOffListMovesToArchivedAndUndo() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting"]
+        app.launch()
+        XCTAssertTrue(app.buttons["newList"].waitForExistence(timeout: 10))
+        app.buttons["newList"].tap()
+        XCTAssertTrue(app.buttons["new-empty"].waitForExistence(timeout: 5))
+        app.buttons["new-empty"].tap()
+        let name = app.textFields["listName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap(); name.typeText("Trip prep")
+        let first = app.textFields["taskName-0"]
+        first.tap(); first.typeText("Pack the bag")
+        // A start time (Repeat stays Never; in screen tests it is 23:59, so its one day is today). Only such a list moves by itself.
+        let time = app.switches["hasTime"]
+        XCTAssertTrue(time.waitForExistence(timeout: 5))
+        time.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertTrue(app.staticTexts["startsEnds"].waitForExistence(timeout: 5))
+        app.buttons["editorSave"].tap()
+        XCTAssertTrue(app.buttons["start-Trip prep"].waitForExistence(timeout: 5))
+        app.buttons["start-Trip prep"].tap()
+        XCTAssertTrue(app.buttons["runDone"].waitForExistence(timeout: 5))
+        app.buttons["runDone"].tap()
+
+        // The summary says it moved; behind it the list is off the front page.
+        let line = app.descendants(matching: .any)["movedToArchived"]
+        XCTAssertTrue(line.waitForExistence(timeout: 5))
+        let undo = app.buttons["movedToArchivedUndo"]
+        XCTAssertTrue(undo.exists)
+        undo.tap()
+        // Undo: the line goes, and the list is back on the front page.
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: line)
+        waitForExpectations(timeout: 5)
+        app.buttons["summaryDone"].tap()
+        XCTAssertTrue(app.buttons["list-Trip prep"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["listCount"].label, "1 of 7 lists")
+        XCTAssertFalse(app.buttons["archivedOpen"].exists)
+    }
+}

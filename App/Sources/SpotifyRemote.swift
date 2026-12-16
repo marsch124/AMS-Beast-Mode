@@ -30,6 +30,8 @@ final class SpotifyRemote: NSObject {
     /// What to do as soon as the link is up, and the run it is for (so a line about it finds the right run).
     private var waiting: (command: Command, run: UUID?, n: Int)?
     private var parked = 0
+    /// Spotify is telling its song changes (false: it refused, so no song line is shown).
+    private var watching = false
     /// The run Spotify was last opened for — also kept on the device, because Spotify's answer can arrive in a
     /// freshly started app (the iPhone may close the app while Spotify is in front).
     private static let openedForKey = "musicOpenedForRun"
@@ -129,6 +131,7 @@ final class SpotifyRemote: NSObject {
         guard remote.isConnected else { return }
         remote.disconnect()
         connected = false
+        Music.shared.spotifyPlays(track: nil, artist: nil, paused: true, context: nil)   // no link, no line
     }
 
     // MARK: Pause and play on
@@ -158,7 +161,12 @@ final class SpotifyRemote: NSObject {
         }
         let answer: SPTAppRemoteCallback = { [weak self] _, error in
             Task { @MainActor in
-                guard let self, error != nil else { return }
+                guard let self else { return }
+                guard error != nil else {
+                    // Resume went through: ask afresh what plays, so the song line is back at once.
+                    if command == .resume { try? await Task.sleep(nanoseconds: 700_000_000); self.refreshPlayer() }
+                    return
+                }
                 // The link was dead after all (the iPhone put one of the two apps to sleep): make it anew, once.
                 if self.remote.isConnected { self.remote.disconnect() }
                 self.connected = false
@@ -246,18 +254,84 @@ extension SpotifyRemote: SPTAppRemoteDelegate {
         Task { @MainActor in
             connected = true; connecting = false
             flush()
+            watchPlayer()
         }
     }
 
     nonisolated func appRemote(_ appRemote: SPTAppRemote, didFailConnectionAttemptWithError error: Error?) {
         Task { @MainActor in
             connected = false; connecting = false
+            Music.shared.spotifyPlays(track: nil, artist: nil, paused: true, context: nil)
             asleep()
         }
     }
 
     nonisolated func appRemote(_ appRemote: SPTAppRemote, didDisconnectWithError error: Error?) {
-        Task { @MainActor in connected = false; connecting = false }
+        Task { @MainActor in
+            connected = false; connecting = false
+            Music.shared.spotifyPlays(track: nil, artist: nil, paused: true, context: nil)   // no link, no line
+        }
+    }
+}
+
+/// 0.9: "Now playing". While the link is up, Spotify tells every change of song; Spotify is never opened for this.
+extension SpotifyRemote: SPTAppRemotePlayerStateDelegate {
+    /// The link is up: ask for the song now, and for every change from here on.
+    fileprivate func watchPlayer() {
+        guard let player = remote.playerAPI else { return }
+        player.delegate = self
+        subscribe(tries: 2)
+        refreshPlayer()
+    }
+
+    /// Asks Spotify to tell every change of song. Refused: once more after a second. Refused again: no line at
+    /// all (a song that would never change again is worse than none) until the link is made anew.
+    private func subscribe(tries: Int) {
+        guard let player = remote.playerAPI, remote.isConnected else { return }
+        watching = true
+        player.subscribe(toPlayerState: { [weak self] _, error in
+            guard error != nil else { return }
+            Task { @MainActor in
+                guard let self else { return }
+                if tries > 1 {
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                    self.subscribe(tries: tries - 1)
+                } else {
+                    self.watching = false
+                    Music.shared.spotifyPlays(track: nil, artist: nil, paused: true, context: nil)
+                }
+            }
+        })
+    }
+
+    /// Asks once what plays now (when the link comes up, and after a Resume went through).
+    func refreshPlayer() {
+        guard remote.isConnected, let player = remote.playerAPI else { return }
+        player.getPlayerState { [weak self] state, _ in
+            guard let state = state as? SPTAppRemotePlayerState else { return }
+            let facts = Self.facts(state)
+            Task { @MainActor in self?.tell(facts) }
+        }
+    }
+
+    /// Read with care: Spotify's kit says none of these can be missing, yet the playlist (and a song between
+    /// two songs) can be — and reading a missing one the plain way would crash.
+    nonisolated private static func facts(_ s: SPTAppRemotePlayerState) -> (track: String, artist: String, paused: Bool, context: String) {
+        let o = s as AnyObject
+        let track = (o.value(forKeyPath: "track.name") as? String) ?? ""
+        let artist = (o.value(forKeyPath: "track.artist.name") as? String) ?? ""
+        let context = ((o.value(forKey: "contextURI") as? NSURL)?.absoluteString) ?? ""
+        return (track, artist, s.isPaused, context)
+    }
+
+    private func tell(_ f: (track: String, artist: String, paused: Bool, context: String)) {
+        guard watching else { return }   // without the changes coming in, a song would go stale: no line
+        Music.shared.spotifyPlays(track: f.track, artist: f.artist, paused: f.paused, context: f.context.isEmpty ? nil : f.context)
+    }
+
+    nonisolated func playerStateDidChange(_ playerState: SPTAppRemotePlayerState) {
+        let facts = Self.facts(playerState)
+        Task { @MainActor in self.tell(facts) }
     }
 }
 #endif

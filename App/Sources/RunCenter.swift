@@ -7,9 +7,19 @@ import BeastCore
 final class RunCenter: ObservableObject {
     @Published private(set) var run: ActiveRun?
     /// The run that just ended; its summary is on screen until the owner closes it.
-    @Published var finished: RunRecord?
+    @Published var finished: RunRecord? {
+        // The summary was closed: "Moved to Archived" was seen there, so it need not be shown again at the next start.
+        didSet { if finished == nil { store.defaults.removeObject(forKey: Self.movedKey) } }
+    }
+    /// 0.9: the app was closed while the summary with "Moved to Archived" was on: the front page shows it once,
+    /// with Undo, at the next start. (Kept on this device.)
+    @Published var archiveNote: UUID?
+    private static let movedKey = "movedToArchiveList"
     /// Is the running clock on screen (or is the owner looking at the lists)?
     @Published var showing = false
+    /// 0.9: the list of the run that just ended was moved to Archived by itself (a one-off list, run to its end).
+    /// The summary shows "Moved to Archived" with Undo while this is set.
+    @Published private(set) var movedToArchive: UUID?
 
     private let store: Store
     private static let key = "activeRun"
@@ -20,6 +30,10 @@ final class RunCenter: ObservableObject {
             run = saved
             showing = true
         }
+        if let raw = store.defaults.string(forKey: Self.movedKey) {
+            archiveNote = UUID(uuidString: raw)
+            store.defaults.removeObject(forKey: Self.movedKey)   // once
+        }
         if store.isTestRun, ProcessInfo.processInfo.arguments.contains("-running"), let list = store.lists.first {
             // Pictures and tests: the first list, 2 min 18 s into its third task.
             var r = ActiveRun(list: list, now: Date().addingTimeInterval(-600))
@@ -28,11 +42,14 @@ final class RunCenter: ObservableObject {
         }
         // Pictures and tests: the summary of the newest finished Beast Mode.
         if store.isTestRun, ProcessInfo.processInfo.arguments.contains("-summary") { finished = store.runs.first }
+        // Pictures only: "-movedToArchive" shows the summary's "Moved to Archived" line.
+        if store.isTestRun, ProcessInfo.processInfo.arguments.contains("-movedToArchive") { movedToArchive = finished?.listID }
     }
 
     func start(_ list: BeastList) {
         guard !list.tasks.isEmpty else { store.say("Add a task first."); return }
         if let r = run, !r.isFinished { store.say("\(r.listName) is still running."); showing = true; return }
+        movedToArchive = nil; archiveNote = nil
         SoundDesk.shared.wake()   // 0.7 review: a call's lost "it is over" must not keep the new run silent (before the run, so the loop starts once)
         run = ActiveRun(list: list, now: Date())
         showing = true
@@ -86,11 +103,32 @@ final class RunCenter: ObservableObject {
         guard let r = run else { return }
         let record = r.record(endedAt: Date())
         store.add(record)
+        // 0.9: a list set for one day with a time (no repeat) is done for good once it was run to its end: it moves to Archived
+        // (as Archive does: no reminders, no calendar event). Not after End. The summary offers Undo.
+        movedToArchive = nil
+        if let list = store.lists.first(where: { $0.id == r.listID }),
+           ArchiveRule.afterRun(list, completed: completed, startedOn: Schedule.dayString(r.startedAt, Schedule.calendar())),
+           store.archive(list, announce: false) { movedToArchive = list.id }
         finished = record
+        if let id = movedToArchive { store.defaults.set(id.uuidString, forKey: Self.movedKey) }
         run = nil
         showing = false
         changed()
         RunListeners.all.forEach { $0.runEnded(record, completed: completed) }
+    }
+
+    /// Undo on the summary: the list comes back to the front page (refused, with a line, at seven lists).
+    func undoMoveToArchive() {
+        guard let id = movedToArchive else { return }
+        guard let list = store.archived.first(where: { $0.id == id }) else { movedToArchive = nil; return }
+        if store.bringBack(list) { movedToArchive = nil; store.defaults.removeObject(forKey: Self.movedKey) }
+    }
+
+    /// Undo on the front page's note (after the app was closed on the summary).
+    func undoArchiveNote() {
+        guard let id = archiveNote else { return }
+        guard let list = store.archived.first(where: { $0.id == id }) else { archiveNote = nil; return }
+        if store.bringBack(list) { archiveNote = nil }
     }
 
     /// After every change: keep it, re-plan the "time is up" alarm, refresh the Lock Screen clock.

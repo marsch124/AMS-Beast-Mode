@@ -66,6 +66,9 @@ struct GuideSigns: View {
                 GuideSign(meaning: "Music note line, on the run screen or the front page: the list's Spotify music did not start, play on or stop. Play music tries again.") {
                     Image(systemName: "music.note.list").font(.system(size: 20, weight: .bold)).foregroundStyle(Look.text)
                 }
+                GuideSign(meaning: "Headphones with a song and artist on the run screen: what this list's Spotify music plays now.") {
+                    Image(systemName: "headphones").font(.system(size: 20, weight: .bold)).foregroundStyle(Look.soft)
+                }
                 GuideSign(meaning: "Microphone line at the bottom of the run screen: the app is listening for Beast, done, Beast, skip and the rest. A crossed-out microphone: the microphone is not allowed.") {
                     Image(systemName: "mic.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Look.soft)
                 }

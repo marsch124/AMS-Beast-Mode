@@ -145,6 +145,11 @@ struct RunView: View {
                         .accessibilityIdentifier("runMusicRetry")
                 }
             }.beastCard(pad: 8)
+        } else if let song = music.nowPlaying {
+            // 0.9: what this run's Spotify music plays now — quiet and small; an error line always comes first.
+            Label(song, systemImage: "headphones").font(.footnote.weight(.semibold)).foregroundStyle(Look.soft)
+                .lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 8).accessibilityLabel("Now playing: \(song)").accessibilityIdentifier("nowPlaying")
         }
     }
 
