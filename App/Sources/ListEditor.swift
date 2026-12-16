@@ -69,18 +69,19 @@ struct ListEditor: View {
     private var nameCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             TextField("Morning attack", text: $draft.name)
-                .font(Look.heavy(28)).foregroundStyle(Look.rust).textFieldStyle(.plain)
+                .font(Look.heavy(28)).foregroundStyle(Paint.of(draft.paint).ink).textFieldStyle(.plain)
                 .frame(minHeight: 36)   // the Mac field sometimes measured itself half as tall and cut the name
                 .accessibilityIdentifier("listName")
             HStack(spacing: 6) {
                 ForEach(Paint.all) { p in
                     Button { draft.paint = p.id } label: {
                         RoundedRectangle(cornerRadius: 7).fill(p.fill).frame(height: 32)
+                            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Paint.of(draft.paint).ink.opacity(0.7), lineWidth: 2))
                             .overlay { if draft.paint == p.id { Image(systemName: "checkmark").font(.system(size: 18, weight: .black)).foregroundStyle(p.ink) } }
                     }.buttonStyle(.plain).accessibilityLabel(p.name + (draft.paint == p.id ? ", chosen" : "")).accessibilityIdentifier("paint-\(p.id)")
                 }
             }
-        }.beastCard()
+        }.beastCard(Paint.of(draft.paint).fill)   // the panel takes the list's own colour
     }
 
     private var tasksCard: some View {
@@ -88,7 +89,7 @@ struct ListEditor: View {
             HStack {
                 Text("Tasks").beastHeading(Look.orange)
                 Spacer()
-                Text("Total \(draft.totalMinutes) min").font(.subheadline.weight(.heavy)).foregroundStyle(Look.text).accessibilityIdentifier("totalMinutes")
+                Text("\(draft.totalMinutes) min").font(Look.heavy(26)).foregroundStyle(Look.text).accessibilityIdentifier("totalMinutes")
             }
             ForEach(Array(draft.tasks.enumerated()), id: \.element.id) { i, task in
                 taskRow(i, task)

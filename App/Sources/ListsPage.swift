@@ -109,11 +109,11 @@ struct ListsPage: View {
     @ViewBuilder private func nextCard(now: Date) -> some View {
         let c = Schedule.calendar()
         let coming = lists.compactMap { l in Schedule.nextStart(l, after: now, c).map { (l, $0) } }.min { $0.1 < $1.1 }
-        if let (list, at) = coming {
+        if let (_, at) = coming {
             HStack(spacing: 8) {
                 IconSquare(symbol: "alarm.fill", fill: Look.ochre, ink: Look.soot, side: 28)
-                Text("\(list.name) · \(dayAndTime(at, now: now))")
-                    .font(.footnote.weight(.heavy)).textCase(.uppercase).foregroundStyle(Look.ochre).lineLimit(2)
+                Text(dayAndTime(at, now: now))
+                    .font(.headline.weight(.heavy)).foregroundStyle(Look.ochre).lineLimit(1)
                 Spacer(minLength: 0)
             }.beastCard(Look.card, pad: 6).accessibilityIdentifier("nextCard")
         }

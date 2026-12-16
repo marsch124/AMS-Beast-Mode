@@ -6,6 +6,15 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.3", date: "16 Dec 2026", groups: [
+            WhatsNewGroup(title: "The list page", symbol: "square.and.pencil", lines: [
+                "The total time of a list stands big at the top right, as only the number, such as 15 min. Before, it read Total 15 min in small letters.",
+                "The panel with the list's name takes the colour you pick for the list. Before, it was grey with a rust name.",
+            ]),
+            WhatsNewGroup(title: "The front page", symbol: "alarm.fill", lines: [
+                "The top line shows only the day and time, such as Today 12:00, a bit bigger. Before, it also showed the list's name, in capitals.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.2", date: "16 Dec 2026", groups: [
             WhatsNewGroup(title: "Repeat", symbol: "repeat", lines: [
                 "New: a list can repeat every month. Pick a date (the 1st to the 31st, or the last day), or a weekday such as the first Monday or the last Friday.",
