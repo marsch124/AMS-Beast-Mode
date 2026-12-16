@@ -14,23 +14,27 @@ struct Splash: View {
     }
     private var holds: Bool { ProcessInfo.processInfo.arguments.contains("-splash") }
 
-    private let soil = Color(hex: 0x161618)
-    private let fur = Color(hex: 0xC4561A)
-    private let furDeep = Color(hex: 0x8A3F1C)
-    private let band = Color(hex: 0xA9B878)
-    private let bandDeep = Color(hex: 0x5E7036)
+    // 0.6: the colours of the app icon — its blue behind, its gold-to-orange beast in front.
+    private let soil = Color(hex: 0x22405F)        // the icon's lower blue (claw cuts show it)
+    private let sky = Color(hex: 0x30537E)         // the icon's upper blue
+    private let fur = Color(hex: 0xF07A2A)         // the beast's orange
+    private let furDeep = Color(hex: 0xC4561A)
+    private let gold = Color(hex: 0xF6C23A)        // the beast's gold
+    private let navy = Color(hex: 0x172C44)
+    private let band = Color(hex: 0xF6C23A)
+    private let bandDeep = Color(hex: 0xC77A1E)
 
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
             let side = min(w, h * 0.62, 460)
             ZStack {
-                soil.ignoresSafeArea()
+                LinearGradient(colors: [sky, soil], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
                 // The mane, two layers, hanging from the top.
                 VStack(spacing: 0) {
                     ZStack(alignment: .top) {
                         Mane(teeth: max(8, Int(w / 34)), depth: 0.42).fill(furDeep).frame(height: h * 0.25)
-                        Mane(teeth: max(7, Int(w / 40)), depth: 0.5).fill(fur).frame(height: h * 0.19)
+                        Mane(teeth: max(7, Int(w / 40)), depth: 0.5).fill(LinearGradient(colors: [gold, fur], startPoint: .top, endPoint: .bottom)).frame(height: h * 0.19)
                     }
                     Spacer()
                 }
@@ -42,8 +46,10 @@ struct Splash: View {
                         // A ring of spikes behind the head.
                         Spikes(count: 18).fill(fur).frame(width: side * 0.78, height: side * 0.78)
                             .rotationEffect(.degrees(step >= 2 ? 0 : -25)).scaleEffect(step >= 2 ? 1 : 0.4)
-                        Circle().fill(furDeep).frame(width: side * 0.56, height: side * 0.56).scaleEffect(step >= 2 ? 1 : 0.4)
-                        BeastMarkView(color: Look.ivory).frame(width: side * 0.5, height: side * 0.5)
+                        Circle().fill(navy).frame(width: side * 0.56, height: side * 0.56).scaleEffect(step >= 2 ? 1 : 0.4)
+                        LinearGradient(colors: [gold, fur], startPoint: .top, endPoint: .bottom)
+                            .mask { BeastMarkView(color: .white) }
+                            .frame(width: side * 0.5, height: side * 0.5)
                             .scaleEffect(step >= 3 ? 1 : step == 2 ? 1.5 : 0.2)
                     }
                     .opacity(step >= 2 ? 1 : 0)
@@ -51,11 +57,11 @@ struct Splash: View {
                         title("BEAST MODE", size: side * 0.2)
                             .rotationEffect(.degrees(-5)).scaleEffect(step >= 3 ? 1 : 2.2).opacity(step >= 3 ? 1 : 0)
                         // Three claw cuts through the end of the title, down to the soil underneath.
-                        Claws().fill(soil).frame(width: side * 0.3, height: side * 0.34)
+                        Claws().fill(Color(hex: 0x29496F)).frame(width: side * 0.3, height: side * 0.34)
                             .mask(alignment: .top) { Rectangle().frame(height: step >= 4 ? side * 0.5 : 0) }
                             .offset(x: side * 0.34, y: -side * 0.01)
                     }
-                    Text("AMS").font(.system(size: 14, weight: .heavy)).kerning(6).foregroundStyle(Color(hex: 0xD9A92F)).opacity(step >= 4 ? 1 : 0)
+                    Text("AMS").font(.system(size: 14, weight: .heavy)).kerning(6).foregroundStyle(gold).opacity(step >= 4 ? 1 : 0)
                     Text(Self.hint).font(.system(size: 15, weight: .heavy)).kerning(2).foregroundStyle(Look.ivory)
                         .padding(.top, side * 0.015).opacity(step >= 4 ? 1 : 0).accessibilityIdentifier("splashHint")
                 }
@@ -89,7 +95,7 @@ struct Splash: View {
 
     private func title(_ text: String, size: CGFloat) -> some View {
         ZStack {
-            Text(text).font(.system(size: size, weight: .black).width(.compressed).italic()).foregroundStyle(Color(hex: 0x6E1B1B)).offset(x: size * 0.05, y: size * 0.05)
+            Text(text).font(.system(size: size, weight: .black).width(.compressed).italic()).foregroundStyle(navy).offset(x: size * 0.05, y: size * 0.05)
             Text(text).font(.system(size: size, weight: .black).width(.compressed).italic()).foregroundStyle(Look.ivory)
         }.lineLimit(1).fixedSize()
     }

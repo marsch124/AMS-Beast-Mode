@@ -36,6 +36,7 @@ final class RunCenter: ObservableObject {
         run = ActiveRun(list: list, now: Date())
         showing = true
         changed()
+        Shout.shared.taskStarted()
     }
 
     func done() { step(.done) }
@@ -45,7 +46,7 @@ final class RunCenter: ObservableObject {
         guard var r = run else { return }
         r.finishStep(outcome, now: Date())
         run = r
-        if r.isFinished { end() } else { changed() }
+        if r.isFinished { end() } else { changed(); Shout.shared.taskStarted() }
     }
 
     func pauseOrResume() {
@@ -71,6 +72,7 @@ final class RunCenter: ObservableObject {
     }
 
     private func end() {
+        Shout.shared.stop()
         guard let r = run else { return }
         let record = r.record(endedAt: Date())
         store.add(record)

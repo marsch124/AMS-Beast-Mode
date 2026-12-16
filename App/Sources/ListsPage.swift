@@ -20,7 +20,6 @@ struct ListsPage: View {
             VStack(alignment: .leading, spacing: 6) {
                 header
                 if let r = runs.run { runningCard(r) }
-                TimelineView(.periodic(from: .now, by: 30)) { t in nextCard(now: t.date) }
                 if lists.isEmpty { emptyCard } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 6)], spacing: 6) {
                         ForEach(lists) { list in
@@ -84,6 +83,9 @@ struct ListsPage: View {
     /// Settings sits down at the right, always in reach. (The log is in Settings.)
     /// Bottom row (0.4): a round + for a new list in the middle, the cog at the right.
     private var settingsButton: some View {
+        VStack(spacing: 6) {
+        // 0.6: the next start sits down here, above the + (the owner's wish), so the lists start right under the header.
+        TimelineView(.periodic(from: .now, by: 30)) { t in nextCard(now: t.date) }
         ZStack {
             if !full {
                 Button { newList() } label: {
@@ -92,7 +94,8 @@ struct ListsPage: View {
                 }.buttonStyle(.plain).accessibilityLabel("New list").accessibilityIdentifier("newList")
             }
             cogButton.frame(maxWidth: .infinity, alignment: .trailing)
-        }.padding(.horizontal, 8).padding(.bottom, 6)
+        }
+        }.padding(.horizontal, 8).padding(.bottom, 6).background(Look.page)
     }
 
     private var cogButton: some View {

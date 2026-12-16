@@ -6,6 +6,26 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.6", date: "16 Dec 2026", groups: [
+            WhatsNewGroup(title: "New: a shout at each task", symbol: "speaker.wave.3.fill", lines: [
+                "When a task starts, a voice reads one of seven quotes out loud, such as Who's gonna carry the boat? and Stay hard.",
+                "They come in random order: all seven once before any comes again.",
+                "Music that is playing gets quieter for a moment, then comes back. When the Beast Mode ends, the voice stops.",
+                "Settings has a new switch, Shout at each task, to turn it off. It is on to begin with.",
+            ]),
+            WhatsNewGroup(title: "The front page", symbol: "list.bullet", lines: [
+                "The next start (such as Today 12:00) moved down: it now sits at the bottom, just above the + button. Before, it stood right under the blue Beast Mode panel; now the lists start there.",
+            ]),
+            WhatsNewGroup(title: "The list page", symbol: "square.and.pencil", lines: [
+                "The title at the top now reads EDIT LIST (or NEW LIST) in bold blue, the blue of the app icon. Before, it was a plain black List.",
+                "The cross after each task's minutes is gone. To remove a task, tap its minutes and pick Remove task at the bottom.",
+                "The line Drag a task by its handle to move it is gone. The three lines still move a task.",
+                "Add task is now a big full-width green button, 52 points high. Before, it was a small green line at the right.",
+            ]),
+            WhatsNewGroup(title: "Opening screen", symbol: "flame.fill", lines: [
+                "It now has the colours of the app icon: a blue background where it was black, a gold-and-orange mane and beast, and a gold wristband where it was green.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.5", date: "16 Dec 2026", groups: [
             WhatsNewGroup(title: "The running screen", symbol: "flame.fill", lines: [
                 "The round ring is gone. Now the time left stands in very big letters, with a row of 24 teeth under it that go dark one by one.",

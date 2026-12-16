@@ -23,7 +23,7 @@ enum GuideParts {
         let parts = [
             GuidePart(key: "lists", title: "Your lists", symbol: "list.number", tint: Look.rust, lines: [
                 "You keep up to seven lists, each in its own colour.",
-                "The next start is on top.",
+                "The next start sits at the bottom, above the +.",
                 "Tap a list to change it.",
                 "Start runs it at once.",
                 "Drag a list to move it.",
@@ -33,7 +33,8 @@ enum GuideParts {
                 "Give the list a name and pick one of seven colours.",
                 "Add up to seven tasks.",
                 "Pick the minutes of each task.",
-                "Drag the three lines to move a task; the cross removes it.",
+                "Drag the three lines to move a task.",
+                "To remove a task, tap its minutes and pick Remove task.",
                 "Cancel leaves the list as it was; Save keeps it.",
             ]),
             GuidePart(key: "list-2", title: "Time, repeat, reminders, Calendar", symbol: "alarm.fill", tint: Look.moss, lines: [
@@ -47,6 +48,7 @@ enum GuideParts {
             GuidePart(key: "run", title: "Beast Mode running", symbol: "flame.fill", tint: Look.maroon, lines: [
                 "The big time is what is left; the teeth under it go dark.",
                 "Done ticks the task and moves on. With AirPods on, nod twice.",
+                "As each task starts, a voice shouts a quote (Settings can turn it off).",
                 "Pause stops the clock; 1 min adds one minute; Skip moves on.",
                 "PARAGON: write a thought down and send it to PARAGON's Inbox.",
                 "At the bottom: the next task and when it all ends.",

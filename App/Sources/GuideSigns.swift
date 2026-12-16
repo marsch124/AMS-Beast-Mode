@@ -45,9 +45,8 @@ struct GuideSigns: View {
             card("Tasks", symbol: "checkmark.circle.fill", tint: Look.moss) {
                 GuideSign(meaning: "Tick on moss green: the task is done.") { IconSquare(symbol: "checkmark", fill: Look.moss, ink: Paint.of(2).ink, side: 28) }
                 GuideSign(meaning: "Forward arrow on plum: the task was skipped.") { IconSquare(symbol: "forward.end.fill", fill: Look.skipped, ink: Look.skippedInk, side: 28) }
-                GuideSign(meaning: "Cross: takes this task off the list.") {
-                    Image(systemName: "xmark").font(.system(size: 14, weight: .black)).foregroundStyle(Look.ivory)
-                        .frame(width: 26, height: 30).background(Look.maroon, in: RoundedRectangle(cornerRadius: 7))
+                GuideSign(meaning: "Bin: takes this task off the list. It is in the minutes menu of each task.") {
+                    Image(systemName: "trash").font(.system(size: 20, weight: .bold)).foregroundStyle(Look.maroon)
                 }
                 GuideSign(meaning: "Three lines: drag to move.") {
                     Image(systemName: "line.3.horizontal").font(.system(size: 18, weight: .bold)).foregroundStyle(Look.soft)

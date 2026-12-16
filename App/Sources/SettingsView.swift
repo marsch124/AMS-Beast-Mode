@@ -15,6 +15,7 @@ struct SettingsView: View {
         SheetPage(title: "Settings", id: "settings") {
             helpCard
             remindersCard
+            shoutCard
             nodCard
             SettingsICloudCard()
             SettingsCopiesCard()
@@ -78,6 +79,22 @@ struct SettingsView: View {
                 }
             } label: { Label("ALLOW REMINDERS", systemImage: "bell.badge.fill") }
                 .buttonStyle(SlabButton(Paint.of(3), size: 17, height: 38)).accessibilityIdentifier("settings.allowReminders")
+        }.beastCard()
+    }
+
+    @AppStorage(Shout.settingKey) private var shoutQuotes = true
+    private var shoutCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Voice").beastHeading(Look.ochre)
+            HStack(spacing: 8) {
+                IconSquare(symbol: "speaker.wave.3.fill", fill: Look.ochre, ink: Look.soot)
+                Toggle(isOn: $shoutQuotes) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Shout at each task").font(.body.weight(.bold)).foregroundStyle(Look.text)
+                        Text("A quote read out loud as each task starts, in random order.").font(.caption).foregroundStyle(Look.soft)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.tint(Look.ochre).toggleStyle(.switch).accessibilityIdentifier("settings.shout")
+            }
         }.beastCard()
     }
 

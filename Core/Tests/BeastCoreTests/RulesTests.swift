@@ -79,3 +79,14 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(ActiveRun.clock(462), "07:42")
     }
 }
+
+final class QuoteBagTests: XCTestCase {
+    /// Seven starts give all seven shouts once; the next bag does not open with the one just heard.
+    func testEveryShoutOnceThenNoRepeatAtTheSeam() {
+        var bag = QuoteBag()
+        let first = (0..<7).map { _ in bag.next() }
+        XCTAssertEqual(Set(first), Set(QuoteBag.quotes))
+        let second = bag.next(shuffle: { _ in Array(first.reversed()) })   // would open with the last one heard
+        XCTAssertNotEqual(second, first.last)
+    }
+}

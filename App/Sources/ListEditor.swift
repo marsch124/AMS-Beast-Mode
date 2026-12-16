@@ -58,7 +58,8 @@ struct ListEditor: View {
         HStack {
             Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("editorCancel")
             Spacer()
-            Text(isNew ? "New list" : "List").font(.headline).foregroundStyle(Look.text)
+            Text(isNew ? "NEW LIST" : "EDIT LIST").font(.headline.weight(.heavy)).foregroundStyle(Look.blue)   // blue, as the app icon (0.6)
+                .accessibilityIdentifier("editorTitle")
             Spacer()
             Button("Save") { if save() { dismiss() } }.fontWeight(.heavy).keyboardShortcut("s").accessibilityIdentifier("editorSave")
         }
@@ -99,15 +100,12 @@ struct ListEditor: View {
             }
             if draft.tasks.count < Limits.maxTasks {
                 Button { let t = BeastTask(); draft.tasks.append(t); focus = t.id } label: {
-                    Label("Add task · \(draft.tasks.count) of \(Limits.maxTasks)", systemImage: "plus.circle.fill")
-                        .font(.subheadline.weight(.heavy)).foregroundStyle(Look.moss).frame(minHeight: 30)
-                }.buttonStyle(.plain).accessibilityIdentifier("addTask")
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    Label("ADD TASK · \(draft.tasks.count) OF \(Limits.maxTasks)", systemImage: "plus.circle.fill")
+                        .frame(maxWidth: .infinity)
+                }.buttonStyle(SlabButton(Paint.of(2), size: 22, height: 52)).accessibilityIdentifier("addTask")   // 0.6: a full-width moss block, was a small green line
+                    .padding(.top, 4)
             } else {
                 Text("7 of 7 tasks. A Beast Mode is short on purpose.").font(.footnote.weight(.semibold)).foregroundStyle(Look.soft)
-            }
-            if draft.tasks.count > 1 {
-                Label("Drag a task by its handle to move it.", systemImage: "line.3.horizontal").font(.caption).foregroundStyle(Look.soft)
             }
         }.beastCard()
     }
@@ -126,19 +124,24 @@ struct ListEditor: View {
                 Picker("Minutes", selection: taskValue(task.id, \.minutes, task.minutes)) {
                     ForEach(Self.minuteChoices, id: \.self) { m in Text("\(m) min").tag(m) }
                 }.pickerStyle(.inline)
+                // The cross is gone (0.6): removing a task lives in this menu, and in the row's long-press menu.
+                Button("Remove task", systemImage: "trash", role: .destructive) { removeTask(task.id) }
+                    .accessibilityIdentifier("removeTask-\(i)")
             } label: {
                 Text("\(task.minutes) min").font(.subheadline.weight(.heavy)).monospacedDigit().foregroundStyle(Look.ivory)
                     .padding(.horizontal, 8).frame(minWidth: 62, minHeight: 30).background(Look.rust, in: RoundedRectangle(cornerRadius: 7))
             }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
             .accessibilityIdentifier("taskMinutes-\(i)")
-            Button { draft.tasks.removeAll { $0.id == task.id } } label: {
-                Image(systemName: "xmark").font(.system(size: 14, weight: .black)).foregroundStyle(Look.ivory)
-                    .frame(width: 26, height: 30).background(Look.maroon, in: RoundedRectangle(cornerRadius: 7))
-            }.buttonStyle(.plain).accessibilityLabel("Remove task \(i + 1)").accessibilityIdentifier("removeTask-\(i)")
         }
         .padding(.horizontal, 4).padding(.vertical, 2)
         .background(Look.field, in: RoundedRectangle(cornerRadius: 8))
+        .contextMenu { Button("Remove task", systemImage: "trash", role: .destructive) { removeTask(task.id) } }
+    }
+
+    private func removeTask(_ id: UUID) {
+        if focus == id { focus = nil }
+        draft.tasks.removeAll { $0.id == id }
     }
 
     /// A task's value found by the task's id, never by its place: a row that was just removed must not be read.

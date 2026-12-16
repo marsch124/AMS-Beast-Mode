@@ -72,6 +72,8 @@ enum Look {
     static let moss = Color(day: 0x4F6B2C, night: 0x8DA85A)
     static let ochre = Color(day: 0xA67C12, night: 0xD9A92F)
     static let maroon = Color(day: 0x6E1B1B, night: 0xA63A3A)
+    /// The app icon's blue (0.6: the list page's title); lighter by night so it reads on the dark page.
+    static let blue = Color(day: 0x30537E, night: 0x7FA6D6)
     static let fur = Color(day: 0x5C5C62, night: 0x5C5C62)
     static let ivory = Color(hex: 0xF6EFDC)
     static let soot = Color(hex: 0x1A120C)
