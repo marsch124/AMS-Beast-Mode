@@ -33,6 +33,21 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(Schedule.repeatText(list), "Last Fri of the month")
     }
 
+    func testDoubleNodIsFoundAndOtherMovesAreNot() {
+        // Invented readings, 25 a second. A nod = the head dips 0.3 rad and is back in 0.4 s.
+        func run(_ shape: (Double) -> Double, seconds: Double) -> Int {
+            var d = NodDetector(); var hits = 0
+            for i in 0..<Int(seconds * 25) { let t = Double(i) / 25; if d.feed(time: t, tilt: shape(t)) { hits += 1 } }
+            return hits
+        }
+        func dip(_ t: Double, at: Double) -> Double { t >= at && t < at + 0.4 ? -0.3 * sin((t - at) / 0.4 * .pi) : 0 }
+        XCTAssertEqual(run({ dip($0, at: 1) + dip($0, at: 1.6) }, seconds: 4), 1)          // two nods: Done once
+        XCTAssertEqual(run({ dip($0, at: 1) }, seconds: 4), 0)                              // one nod: nothing
+        XCTAssertEqual(run({ dip($0, at: 1) + dip($0, at: 3.5) }, seconds: 6), 0)          // two nods too far apart
+        XCTAssertEqual(run({ $0 > 1 ? -0.4 : 0 }, seconds: 5), 0)                           // looking down and staying there
+        XCTAssertEqual(run({ 0.03 * sin($0 * 9) }, seconds: 6), 0)                          // small wobble while walking
+    }
+
     func testOneDayListAndNoTime() {
         var list = BeastList(name: "Garage raid", startMinute: 600, day: "2027-02-06")
         XCTAssertEqual(Schedule.nextStart(list, after: at("2027-02-01", 0), c), at("2027-02-06", 600))

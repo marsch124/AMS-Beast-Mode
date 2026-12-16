@@ -55,9 +55,9 @@ final class RunCenter: ObservableObject {
         changed()
     }
 
-    func addFive() {
+    func addMinute() {
         guard var r = run else { return }
-        r.addMinutes(5)
+        r.addMinutes(1)
         run = r
         changed()
     }

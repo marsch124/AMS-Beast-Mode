@@ -6,6 +6,31 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.5", date: "16 Dec 2026", groups: [
+            WhatsNewGroup(title: "The running screen", symbol: "flame.fill", lines: [
+                "The round ring is gone. Now the time left stands in very big letters, with a row of 24 teeth under it that go dark one by one.",
+                "Done is much bigger: 104 points high, where it was 58.",
+                "The 5 min button is now 1 min: each press gives the task one more minute. On the Mac the key is 1, where it was 5.",
+                "The panel with the next task and the end time is now at the very bottom, in plain grey letters. Before, it stood above Done in bold green.",
+                "The Lists button up at the left is gone. The list's name and the task count stand there instead.",
+                "The four small buttons now show their symbol above the word.",
+            ]),
+            WhatsNewGroup(title: "New: a note to PARAGON", symbol: "tray.and.arrow.down.fill", lines: [
+                "A new button PARAGON on the running screen: write down a thought and press Send. It goes to PARAGON's Inbox, and the clock runs on.",
+                "PARAGON opens to take the note; come back to Beast Mode with the back arrow at the top left of the iPhone.",
+                "On the Mac the key is N, and Command Return sends.",
+            ]),
+            WhatsNewGroup(title: "New: nod twice = Done", symbol: "airpods", lines: [
+                "With AirPods on, nod twice and the running task is ticked as done. You hear a short sound.",
+                "It listens only while a Beast Mode runs and is not paused. The bottom panel says AirPods on when it listens.",
+                "The app asks for Motion the first time. Settings has a switch, Nod twice = Done, to turn it off.",
+                "It needs AirPods that sense head movement, such as AirPods Pro, AirPods 3 or later, or AirPods Max.",
+            ]),
+            WhatsNewGroup(title: "The summary", symbol: "list.bullet.clipboard.fill", lines: [
+                "The list's name is now very big, in the list's colour. Before, it was a small line under Beast Mode Done.",
+                "Run again is gone. Start the list again from the front page.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.4.1", date: "16 Dec 2026", groups: [
             WhatsNewGroup(title: "Opening screen", symbol: "flame.fill", lines: [
                 "The opening screen now stays until you tap it. Before, it went away by itself after about two seconds.",

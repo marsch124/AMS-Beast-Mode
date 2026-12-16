@@ -15,6 +15,7 @@ struct SettingsView: View {
         SheetPage(title: "Settings", id: "settings") {
             helpCard
             remindersCard
+            nodCard
             SettingsICloudCard()
             SettingsCopiesCard()
             aboutCard
@@ -77,6 +78,22 @@ struct SettingsView: View {
                 }
             } label: { Label("ALLOW REMINDERS", systemImage: "bell.badge.fill") }
                 .buttonStyle(SlabButton(Paint.of(3), size: 17, height: 38)).accessibilityIdentifier("settings.allowReminders")
+        }.beastCard()
+    }
+
+    @AppStorage(HeadNod.settingKey) private var nodIsDone = true
+    private var nodCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("AirPods").beastHeading(Paint.of(5).fill)
+            HStack(spacing: 8) {
+                IconSquare(symbol: "airpods", fill: Paint.of(5).fill, ink: Paint.of(5).ink)
+                Toggle(isOn: $nodIsDone) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Nod twice = Done").font(.body.weight(.bold)).foregroundStyle(Look.text)
+                        Text("With AirPods on, a double nod ticks the running task. Asks for Motion the first time.").font(.caption).foregroundStyle(Look.soft)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.tint(Paint.of(5).fill).toggleStyle(.switch).accessibilityIdentifier("settings.nod")
+            }
         }.beastCard()
     }
 

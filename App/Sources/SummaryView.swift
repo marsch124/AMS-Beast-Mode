@@ -45,7 +45,7 @@ struct RunFacts: View {
     }
 }
 
-/// Shown right after the last task: the facts, Run again, Done.
+/// Shown right after the last task: the list's name very big, the facts, Done.
 struct SummaryView: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var runs: RunCenter
@@ -54,20 +54,17 @@ struct SummaryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    BeastMarkView(color: Paint.of(record.paint).fill).frame(width: 52, height: 52)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("BEAST MODE DONE").font(Look.heavy(34)).foregroundStyle(Look.text).lineLimit(1).minimumScaleFactor(0.6)
-                        Text(record.listName).font(.headline).foregroundStyle(Paint.of(record.paint).fill)
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 6) {
+                        BeastMarkView(color: Paint.of(record.paint).fill).frame(width: 26, height: 26)
+                        Text("BEAST MODE DONE").font(Look.heavy(20)).foregroundStyle(Look.soft).lineLimit(1)
                     }
+                    Text(record.listName).font(Look.heavy(64)).textCase(.uppercase).foregroundStyle(Paint.of(record.paint).fill)
+                        .lineLimit(2).minimumScaleFactor(0.5).accessibilityIdentifier("summaryListName")
                 }.accessibilityIdentifier("summaryTitle")
                 RunFacts(record: record)
                 Button { runs.finished = nil } label: { HStack(spacing: 8) { Image(systemName: "checkmark"); Text("DONE"); KeyHint(key: "↩") } }
                     .buttonStyle(SlabButton(Paint.of(1), size: 24, height: 46)).keyboardShortcut(.defaultAction).accessibilityIdentifier("summaryDone")
-                if let list = store.lists.first(where: { $0.id == record.listID }) {
-                    Button { runs.finished = nil; runs.start(list) } label: { Label("RUN AGAIN", systemImage: "arrow.clockwise") }
-                        .buttonStyle(SlabButton(Paint.of(2), size: 18, height: 38)).accessibilityIdentifier("summaryAgain")
-                }
             }
             .padding(12).frame(maxWidth: 520).frame(maxWidth: .infinity)
         }

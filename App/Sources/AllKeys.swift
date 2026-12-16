@@ -20,7 +20,8 @@ enum AllKeysList {
             KeysGroup(title: "In a running Beast Mode", rows: [
                 KeysRow(id: "runDone", symbol: "checkmark", title: "Done: tick the task", key: "↩"),
                 KeysRow(id: "runPause", symbol: "pause.fill", title: "Pause or resume", key: "P"),
-                KeysRow(id: "runFive", symbol: "plus", title: "Five more minutes", key: "5"),
+                KeysRow(id: "runMinute", symbol: "plus", title: "One more minute", key: "1"),
+                KeysRow(id: "runParagon", symbol: "tray.and.arrow.down.fill", title: "Write a note to PARAGON", key: "N"),
                 KeysRow(id: "runSkip", symbol: "forward.end.fill", title: "Skip the task", key: "S"),
             ]),
             KeysGroup(title: "When it is over", rows: [

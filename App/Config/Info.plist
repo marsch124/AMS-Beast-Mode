@@ -41,6 +41,8 @@
 	<string>public.app-category.productivity</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Beast Mode puts a list in your calendar when you switch on "Show in Calendar" for it, and keeps that one event in step when you change the list.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>With AirPods on, Beast Mode reads how your head moves so that a double nod ticks the running task as done.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

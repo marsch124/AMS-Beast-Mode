@@ -23,7 +23,7 @@ final class BeastUITests: XCTestCase {
         let second = app.textFields["taskName-1"]
         XCTAssertTrue(second.waitForExistence(timeout: 5))
         second.tap(); second.typeText("Wipe it")
-        XCTAssertEqual(app.staticTexts["totalMinutes"].label, "Total 6 min")
+        XCTAssertEqual(app.staticTexts["totalMinutes"].label, "6 min")
         app.buttons["editorSave"].tap()
         XCTAssertTrue(app.buttons["list-Desk raid"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["listCount"].label, "1 of 7 lists")

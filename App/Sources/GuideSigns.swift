@@ -27,11 +27,13 @@ struct GuideSigns: View {
                 Text("Only the marks below carry a meaning. Everything else is colour for the eye.").font(.subheadline).foregroundStyle(Look.soft)
             }
             card("The clock", symbol: "clock.fill", tint: Look.rust) {
-                GuideSign(meaning: "The ring of teeth: time left on the task. The teeth go dark as time runs out.") {
-                    ZStack {
-                        Circle().stroke(Look.fur.opacity(0.45), style: teeth)
-                        Circle().trim(from: 0, to: 0.6).stroke(Paint.of(0).fill, style: teeth).rotationEffect(.degrees(-90))
-                    }.frame(width: 38, height: 38).padding(4)
+                GuideSign(meaning: "The row of teeth under the time: time left on the task. The teeth go dark from the right as time runs out.") {
+                    HStack(spacing: 2) {
+                        ForEach(0..<6, id: \.self) { i in Tooth().fill(i < 4 ? Look.orange : Look.fur.opacity(0.3)).frame(width: 7, height: 18) }
+                    }.padding(4)
+                }
+                GuideSign(meaning: "AirPods: they are on and listening. Nod twice and the task is ticked as done.") {
+                    Image(systemName: "airpods").font(.system(size: 22, weight: .bold)).foregroundStyle(Look.soft)
                 }
                 GuideSign(meaning: "Red clock with a plus: the task is over its time. This red means nothing else.") {
                     Text("+02:15").font(Look.heavy(24)).monospacedDigit().foregroundStyle(Look.over)
