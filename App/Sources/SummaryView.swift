@@ -12,6 +12,10 @@ struct RunFacts: View {
     var body: some View {
         let diff = Int((Double(record.actualSeconds - record.plannedSeconds) / 60).rounded())
         VStack(alignment: .leading, spacing: 6) {
+            if record.hard {   // 0.7: run with no Pause and no Skip
+                Label("Hard mode", systemImage: "lock.fill").font(.caption.weight(.heavy)).textCase(.uppercase).foregroundStyle(Look.maroon)
+                    .accessibilityIdentifier("factsHard")
+            }
             HStack(spacing: 6) {
                 tile("checkmark", "Done", "\(record.doneCount) of \(record.results.count)", Paint.of(2))
                 tile("clock.fill", "Time", "\(minutes(record.actualSeconds))", Paint.of(1))
@@ -115,6 +119,10 @@ struct HistoryView: View {
                         Text(run.listName).font(Look.heavy(20)).textCase(.uppercase).foregroundStyle(paint.ink).lineLimit(1)
                         Text("\(f.string(from: run.startedAt)) · \(run.doneCount) of \(run.results.count) done · \(Int((Double(run.actualSeconds) / 60).rounded())) min")
                             .font(.caption.weight(.bold)).foregroundStyle(paint.ink)
+                        if run.hard {   // 0.7
+                            Label("Hard mode", systemImage: "lock.fill").font(.caption2.weight(.heavy)).foregroundStyle(paint.ink)
+                                .accessibilityIdentifier("logHard-\(run.listName)")
+                        }
                     }
                     Spacer()
                     Label(open == run.id ? "Less" : "More", systemImage: open == run.id ? "chevron.up" : "chevron.down")
