@@ -322,6 +322,9 @@ struct ListEditor: View {
                 }.tint(Look.maroon).toggleStyle(.switch).accessibilityIdentifier("hardMode")
             }
         }.beastCard()
+        // 0.7: a 3-second taste of the sound just picked; it stops when the page closes.
+        .onChange(of: draft.sound) { _, picked in BackgroundSound.shared.preview(BackSound.of(picked)) }
+        .onDisappear { BackgroundSound.shared.stopPreview() }
     }
 
     private var lowerButtons: some View {
