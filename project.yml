@@ -1,0 +1,130 @@
+# XcodeGen spec — run `xcodegen generate`, then open AMSBeastMode.xcodeproj (the .xcodeproj is not in git).
+# ONE app for iPhone and Mac. The rules live in Core/ (BeastCore, tested with `swift test --package-path Core`),
+# the screens in App/. 🚨 Nothing real ever goes in this repository: invented lists and tasks only.
+name: AMSBeastMode
+options:
+  bundleIdPrefix: com.schabbauer
+  deploymentTarget:
+    iOS: "26.0"
+    macOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: D24ENP83QQ
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    # The version lives here only; the Info.plist reads it from these two.
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  BeastCore:
+    path: Core
+  # The shared All keys window (⇧⌘?), the same in every AMS app; pinned to one commit.
+  AMSKeys:
+    url: https://github.com/marsch124/AMS-Keys
+    revision: 74875a1d3fd24347042692919b0af9a75a13c6a7
+targets:
+  AMSBeastMode:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: App/Sources
+      - path: App/Resources
+      - path: Shared
+    dependencies:
+      - package: BeastCore
+      - package: AMSKeys
+      # The running clock on the iPhone's Lock Screen.
+      - target: AMSBeastModeWidgets
+        embed: true
+        platformFilter: iOS
+    entitlements:
+      path: App/Config/App.entitlements
+      properties:
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.schabbauer.AMSBeastMode]
+        com.apple.developer.ubiquity-container-identifiers: [iCloud.com.schabbauer.AMSBeastMode]
+        com.apple.developer.icloud-services: [CloudDocuments]
+        com.apple.developer.usernotifications.time-sensitive: true
+        com.apple.security.app-sandbox: true
+        com.apple.security.personal-information.calendars: true
+    settings:
+      base:
+        # The Mac file reads "AMS Beast Mode.app"; module and executable keep the joined name.
+        PRODUCT_NAME: "AMS Beast Mode"
+        PRODUCT_MODULE_NAME: AMSBeastMode
+        EXECUTABLE_NAME: AMSBeastMode
+        # The owner's app identity in App Store Connect — never change it.
+        PRODUCT_BUNDLE_IDENTIFIER: com.schabbauer.AMSBeastMode
+        # iPhone only (no iPad), so upright only is allowed.
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_FILE: App/Config/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_HARDENED_RUNTIME: YES
+    info:
+      path: App/Config/Info.plist
+      properties:
+        CFBundleDisplayName: Beast Mode
+        CFBundleName: AMS Beast Mode
+        CFBundleDevelopmentRegion: en
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleIconName: AppIcon
+        # A Mac category — a wrong one makes the Mac TestFlight install fail.
+        LSApplicationCategoryType: public.app-category.productivity
+        ITSAppUsesNonExemptEncryption: false
+        NSCalendarsFullAccessUsageDescription: Beast Mode puts a list in your calendar when you switch on "Show in Calendar" for it, and keeps that one event in step when you change the list.
+        NSSupportsLiveActivities: true
+        CFBundleURLTypes:
+          - CFBundleURLName: com.schabbauer.AMSBeastMode
+            CFBundleURLSchemes: [amsbeastmode]
+            CFBundleTypeRole: Viewer
+        UIApplicationSupportsIndirectInputEvents: true
+        UIFileSharingEnabled: false
+        UILaunchScreen:
+          UIColorName: "LaunchBack"
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+  AMSBeastModeWidgets:
+    type: app-extension
+    supportedDestinations: [iOS]
+    sources:
+      - path: Widget
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.schabbauer.AMSBeastMode.Widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Widget/Info.plist
+        SKIP_INSTALL: YES
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Beast Mode
+        CFBundleName: AMS Beast Mode Widgets
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSSupportsLiveActivities: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  AMSBeastModeUITests:
+    type: bundle.ui-testing
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: UITests
+    dependencies:
+      - target: AMSBeastMode
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.schabbauer.AMSBeastModeUITests
+        TEST_TARGET_NAME: AMSBeastMode
+schemes:
+  AMSBeastMode:
+    build:
+      targets:
+        AMSBeastMode: all
+    test:
+      targets:
+        - AMSBeastModeUITests

@@ -1,0 +1,135 @@
+import SwiftUI
+import BeastCore
+
+/// What one finished Beast Mode came to: three figures, then every task with planned and real minutes.
+struct RunFacts: View {
+    let record: RunRecord
+
+    private func minutes(_ seconds: Int) -> String {
+        seconds % 60 == 0 || seconds >= 600 ? "\(Int((Double(seconds) / 60).rounded())) min" : String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+
+    var body: some View {
+        let diff = Int((Double(record.actualSeconds - record.plannedSeconds) / 60).rounded())
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                tile("checkmark", "Done", "\(record.doneCount) of \(record.results.count)", Paint.of(2))
+                tile("clock.fill", "Time", "\(minutes(record.actualSeconds))", Paint.of(1))
+                tile(diff > 0 ? "tortoise.fill" : "hare.fill", diff > 0 ? "Late" : diff < 0 ? "Early" : "On time", diff == 0 ? "0 min" : "\(abs(diff)) min", Paint.of(diff > 0 ? 4 : 5))
+            }
+            VStack(spacing: 3) {
+                ForEach(Array(record.results.enumerated()), id: \.offset) { _, r in
+                    HStack(spacing: 8) {
+                        IconSquare(symbol: r.outcome == .done ? "checkmark" : "forward.end.fill", fill: r.outcome == .done ? Look.moss : Look.skipped,
+                                   ink: r.outcome == .done ? Paint.of(2).ink : Look.skippedInk, side: 28)
+                        Text(r.name).font(.body.weight(.semibold)).foregroundStyle(Look.text).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(r.outcome == .skipped ? "Skipped" : "\(minutes(r.actualSeconds)) of \(minutes(r.plannedSeconds))")
+                            .font(.subheadline.weight(.bold)).monospacedDigit()
+                            .foregroundStyle(r.outcome == .skipped ? Look.skipped : r.actualSeconds > r.plannedSeconds ? Look.over : Look.moss)
+                    }
+                }
+            }.beastCard()
+        }
+    }
+
+    private func tile(_ symbol: String, _ title: String, _ value: String, _ paint: Paint) -> some View {
+        VStack(spacing: 0) {
+            Image(systemName: symbol).font(.system(size: 22, weight: .black))
+            Text(value).font(Look.heavy(26)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(title).font(.caption.weight(.heavy)).textCase(.uppercase)
+        }
+        .foregroundStyle(paint.ink).frame(maxWidth: .infinity).padding(.vertical, 8)
+        .background(paint.fill, in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Shown right after the last task: the facts, Run again, Done.
+struct SummaryView: View {
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var runs: RunCenter
+    let record: RunRecord
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    BeastMarkView(color: Paint.of(record.paint).fill).frame(width: 52, height: 52)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("BEAST MODE DONE").font(Look.heavy(34)).foregroundStyle(Look.text).lineLimit(1).minimumScaleFactor(0.6)
+                        Text(record.listName).font(.headline).foregroundStyle(Paint.of(record.paint).fill)
+                    }
+                }.accessibilityIdentifier("summaryTitle")
+                RunFacts(record: record)
+                Button { runs.finished = nil } label: { HStack(spacing: 8) { Image(systemName: "checkmark"); Text("DONE"); KeyHint(key: "↩") } }
+                    .buttonStyle(SlabButton(Paint.of(1), size: 24, height: 46)).keyboardShortcut(.defaultAction).accessibilityIdentifier("summaryDone")
+                if let list = store.lists.first(where: { $0.id == record.listID }) {
+                    Button { runs.finished = nil; runs.start(list) } label: { Label("RUN AGAIN", systemImage: "arrow.clockwise") }
+                        .buttonStyle(SlabButton(Paint.of(2), size: 18, height: 38)).accessibilityIdentifier("summaryAgain")
+                }
+            }
+            .padding(12).frame(maxWidth: 520).frame(maxWidth: .infinity)
+        }
+        .background(Look.page.ignoresSafeArea())
+        .sensoryFeedback(.success, trigger: record.id)
+    }
+}
+
+/// The log: every Beast Mode that was run, newest first.
+struct HistoryView: View {
+    @EnvironmentObject private var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var open: UUID?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Log").font(Look.heavy(28)).foregroundStyle(Look.text)
+                Spacer()
+                Button("Done") { dismiss() }.buttonStyle(.plain).font(.body.weight(.heavy)).foregroundStyle(Look.rust)
+                    .keyboardShortcut(.cancelAction).accessibilityIdentifier("logDone")
+            }.padding(.horizontal, 12).padding(.vertical, 10)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    if store.runs.isEmpty {
+                        HStack(spacing: 8) {
+                            IconSquare(symbol: "flame.fill", fill: Look.orange, ink: Look.soot, side: 40)
+                            Text("Your finished Beast Modes land here.").font(.subheadline.weight(.semibold)).foregroundStyle(Look.soft)
+                        }.beastCard()
+                    }
+                    ForEach(store.runs) { run in row(run) }
+                }.padding(8)
+            }
+        }
+        .background(Look.page.ignoresSafeArea())
+        #if os(macOS)
+        .frame(width: 480, height: 640)
+        #endif
+    }
+
+    private func row(_ run: RunRecord) -> some View {
+        let paint = Paint.of(run.paint)
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_GB"); f.dateFormat = "EEE d MMM · HH:mm"
+        return VStack(alignment: .leading, spacing: 6) {
+            Button { withAnimation(.snappy(duration: 0.2)) { open = open == run.id ? nil : run.id } } label: {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(run.listName).font(Look.heavy(20)).textCase(.uppercase).foregroundStyle(paint.ink).lineLimit(1)
+                        Text("\(f.string(from: run.startedAt)) · \(run.doneCount) of \(run.results.count) done · \(Int((Double(run.actualSeconds) / 60).rounded())) min")
+                            .font(.caption.weight(.bold)).foregroundStyle(paint.ink)
+                    }
+                    Spacer()
+                    Label(open == run.id ? "Less" : "More", systemImage: open == run.id ? "chevron.up" : "chevron.down")
+                        .font(.caption.weight(.heavy)).foregroundStyle(paint.ink)
+                }
+                .padding(8).background(paint.fill, in: RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityIdentifier("log-\(run.listName)")
+            if open == run.id {
+                RunFacts(record: run)
+                Button { store.remove(run) } label: { Label("Remove from log", systemImage: "trash.fill") }
+                    .buttonStyle(SlabButton(Paint.of(4), size: 15, height: 32))
+            }
+        }
+    }
+}

@@ -1,0 +1,102 @@
+import SwiftUI
+import BeastCore
+
+@main
+struct BeastModeApp: App {
+    @StateObject private var store: Store
+    @StateObject private var runs: RunCenter
+    @Environment(\.scenePhase) private var phase
+
+    init() {
+        #if DEBUG
+        StoreDrill.runIfAsked()     // "-storeDrill:<result file>": runs the saving code against real files, then quits
+        #endif
+        let s = Store()
+        _store = StateObject(wrappedValue: s)
+        _runs = StateObject(wrappedValue: RunCenter(store: s))
+        Reminders.shared.start()
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(store)
+                .environmentObject(runs)
+                .tint(Look.rust)
+                // Pictures only: "-night" or "-day" fixes the look.
+                .preferredColorScheme(RunMode.isUITest ? (RunMode.has("night") ? .dark : RunMode.has("day") ? .light : nil) : nil)
+                .onAppear {
+                    // Whenever the lists change (here or on another device): plan the reminders anew.
+                    let center = runs
+                    store.didChange = { center.replan() }
+                    runs.replan()
+                }
+                .onChange(of: phase) { _, p in
+                    // Coming back to the app: fetch what another device saved. Leaving it: write at once.
+                    if p == .active { store.syncNow(); runs.replan() } else if p == .background { store.saveNow() }
+                }
+                #if os(macOS)
+                .frame(minWidth: 420, minHeight: 560)
+                .onAppear { // test-run-only: "-windowSize:1100x760"
+                    if let v = RunMode.value("windowSize"), RunMode.isUITest { let p = v.split(separator: "x").compactMap { Double($0) }
+                        if p.count == 2 { DispatchQueue.main.async { NSApp.windows.first?.setContentSize(NSSize(width: p[0], height: p[1])) } } }
+                }
+                #endif
+        }
+        #if os(macOS)
+        .defaultSize(width: 900, height: 720)
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("New List") { NotificationCenter.default.post(name: .beastNewList, object: nil) }.keyboardShortcut("n")
+            }
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { NotificationCenter.default.post(name: .beastShowSettings, object: nil) }.keyboardShortcut(",")
+            }
+            CommandGroup(replacing: .help) {
+                Button("How It Works") { NotificationCenter.default.post(name: .beastShowGuide, object: nil) }
+                Button("All Keys") { NotificationCenter.default.post(name: .showKeys, object: nil) }.keyboardShortcut("?", modifiers: [.command, .shift])
+            }
+        }
+        #endif
+    }
+}
+
+extension Notification.Name {
+    static let beastNewList = Notification.Name("beastNewList")
+    static let beastShowSettings = Notification.Name("beastShowSettings")
+    static let beastShowGuide = Notification.Name("beastShowGuide")
+    static let showKeys = Notification.Name("showKeys")
+}
+
+/// The wild splash first, then the lists; the running clock and the summary lie on top when there is one.
+struct RootView: View {
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var runs: RunCenter
+    @State private var splash = Splash.wanted
+
+    var body: some View {
+        ZStack {
+            ListsPage()
+            if runs.showing, runs.run != nil {
+                RunView().transition(.move(edge: .bottom))
+            }
+            if let record = runs.finished {
+                SummaryView(record: record).transition(.opacity)
+            }
+            if splash {
+                Splash { withAnimation(.easeIn(duration: 0.25)) { splash = false } }
+                    .transition(.opacity)
+                    .zIndex(10)
+            }
+        }
+        .animation(.snappy(duration: 0.25), value: runs.showing)
+        .animation(.snappy(duration: 0.25), value: runs.finished?.id)
+        .storeBanners(store)
+        .allKeysWindow()
+        .onReceive(NotificationCenter.default.publisher(for: .beastStartList)) { note in
+            // "Tap to start": the list starts at once (unless another one is running — then that one shows).
+            if let id = note.object as? UUID, let list = store.lists.first(where: { $0.id == id }) { runs.finished = nil; runs.start(list) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .beastOpenRun)) { _ in if runs.run != nil { runs.showing = true } }
+    }
+}

@@ -1,0 +1,22 @@
+{
+ "images": [
+  {
+   "filename": "guide-list.jpg",
+   "idiom": "universal"
+  },
+  {
+   "filename": "guide-list-night.jpg",
+   "idiom": "universal",
+   "appearances": [
+    {
+     "appearance": "luminosity",
+     "value": "dark"
+    }
+   ]
+  }
+ ],
+ "info": {
+  "author": "xcode",
+  "version": 1
+ }
+}

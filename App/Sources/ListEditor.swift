@@ -1,0 +1,314 @@
+import SwiftUI
+import BeastCore
+
+/// One list: its name and colour, up to seven tasks with minutes, when it starts, how it repeats,
+/// its reminders and its calendar switch. Cancel and Save on top; Start at the bottom.
+struct ListEditor: View {
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var runs: RunCenter
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: BeastList
+    @State private var problem: String?
+    @State private var dragging: UUID?
+    @State private var askRemove = false
+    @FocusState private var focus: UUID?
+    let isNew: Bool
+
+    init(list: BeastList, isNew: Bool) {
+        _draft = State(initialValue: list)
+        self.isNew = isNew
+    }
+
+    private var paint: Paint { Paint.of(draft.paint) }
+    private var c: Calendar { Schedule.calendar() }
+    static let minuteChoices = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 120]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            topBar
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    nameCard
+                    tasksCard
+                    timeCard
+                    switchesCard
+                    if let problem { Text(problem).font(.subheadline.weight(.bold)).foregroundStyle(Look.maroon).accessibilityIdentifier("editorProblem") }
+                    Button { saveAndStart() } label: { Label("START BEAST MODE", systemImage: "flame.fill") }
+                        .buttonStyle(SlabButton(Paint.of(0), size: 22, height: 46)).accessibilityIdentifier("startFromEditor")
+                    if !isNew { lowerButtons }
+                }.padding(8)
+            }
+        }
+        .background(Look.page.ignoresSafeArea())
+        #if os(macOS)
+        .frame(width: 480, height: 700)
+        #endif
+        .confirmationDialog("Remove \(draft.name)?", isPresented: $askRemove, titleVisibility: .visible) {
+            Button("Remove list", role: .destructive) { removeList() }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("The list and its reminders go. Beast Modes you already ran stay in the log.") }
+    }
+
+    private var topBar: some View {
+        HStack {
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("editorCancel")
+            Spacer()
+            Text(isNew ? "New list" : "List").font(.headline).foregroundStyle(Look.text)
+            Spacer()
+            Button("Save") { if save() { dismiss() } }.fontWeight(.heavy).keyboardShortcut("s").accessibilityIdentifier("editorSave")
+        }
+        .buttonStyle(.plain).foregroundStyle(Look.rust).font(.body.weight(.semibold))
+        .padding(.horizontal, 12).padding(.vertical, 10)
+    }
+
+    private var nameCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            TextField("Morning attack", text: $draft.name)
+                .font(Look.heavy(28)).foregroundStyle(Look.rust).textFieldStyle(.plain)
+                .accessibilityIdentifier("listName")
+            HStack(spacing: 6) {
+                ForEach(Paint.all) { p in
+                    Button { draft.paint = p.id } label: {
+                        RoundedRectangle(cornerRadius: 7).fill(p.fill).frame(height: 32)
+                            .overlay { if draft.paint == p.id { Image(systemName: "checkmark").font(.system(size: 18, weight: .black)).foregroundStyle(p.ink) } }
+                    }.buttonStyle(.plain).accessibilityLabel(p.name + (draft.paint == p.id ? ", chosen" : "")).accessibilityIdentifier("paint-\(p.id)")
+                }
+            }
+        }.beastCard()
+    }
+
+    private var tasksCard: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Tasks").beastHeading(Look.orange)
+                Spacer()
+                Text("Total \(draft.totalMinutes) min").font(.subheadline.weight(.heavy)).foregroundStyle(Look.text).accessibilityIdentifier("totalMinutes")
+            }
+            ForEach(Array(draft.tasks.enumerated()), id: \.element.id) { i, task in
+                taskRow(i, task)
+                    .movable(task.id, dragging: $dragging, order: draft.tasks.map(\.id)) { from, to in
+                        draft.tasks.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
+                    }
+            }
+            if draft.tasks.count < Limits.maxTasks {
+                Button { let t = BeastTask(); draft.tasks.append(t); focus = t.id } label: {
+                    Label("Add task · \(draft.tasks.count) of \(Limits.maxTasks)", systemImage: "plus.circle.fill")
+                        .font(.subheadline.weight(.heavy)).foregroundStyle(Look.moss).frame(minHeight: 30)
+                }.buttonStyle(.plain).accessibilityIdentifier("addTask")
+            } else {
+                Text("7 of 7 tasks. A Beast Mode is short on purpose.").font(.footnote.weight(.semibold)).foregroundStyle(Look.soft)
+            }
+            if draft.tasks.count > 1 {
+                Label("Drag a task by its handle to move it.", systemImage: "line.3.horizontal").font(.caption).foregroundStyle(Look.soft)
+            }
+        }.beastCard()
+    }
+
+    private func taskRow(_ i: Int, _ task: BeastTask) -> some View {
+        let p = Paint.of(i)
+        return HStack(spacing: 6) {
+            Image(systemName: "line.3.horizontal").font(.system(size: 16, weight: .bold)).foregroundStyle(Look.soft).frame(width: 18, height: 34)
+                .contentShape(Rectangle()).accessibilityLabel("Drag to move")
+            Text("\(i + 1)").font(Look.heavy(20)).foregroundStyle(p.ink).frame(width: 30, height: 34).background(p.fill, in: RoundedRectangle(cornerRadius: 7))
+            TextField("Task", text: $draft.tasks[i].name).textFieldStyle(.plain).font(.body.weight(.semibold)).foregroundStyle(Look.text)
+                .focused($focus, equals: task.id).submitLabel(.next)
+                .onSubmit { if i + 1 < draft.tasks.count { focus = draft.tasks[i + 1].id } }
+                .accessibilityIdentifier("taskName-\(i)")
+            Menu {
+                Picker("Minutes", selection: $draft.tasks[i].minutes) {
+                    ForEach(Self.minuteChoices, id: \.self) { m in Text("\(m) min").tag(m) }
+                }.pickerStyle(.inline)
+            } label: {
+                Text("\(task.minutes) min").font(.subheadline.weight(.heavy)).monospacedDigit().foregroundStyle(Look.ivory)
+                    .padding(.horizontal, 8).frame(minWidth: 62, minHeight: 30).background(Look.rust, in: RoundedRectangle(cornerRadius: 7))
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .accessibilityIdentifier("taskMinutes-\(i)")
+            Button { draft.tasks.removeAll { $0.id == task.id } } label: {
+                Image(systemName: "xmark").font(.system(size: 14, weight: .black)).foregroundStyle(Look.ivory)
+                    .frame(width: 26, height: 30).background(Look.maroon, in: RoundedRectangle(cornerRadius: 7))
+            }.buttonStyle(.plain).accessibilityLabel("Remove task \(i + 1)").accessibilityIdentifier("removeTask-\(i)")
+        }
+        .padding(.horizontal, 4).padding(.vertical, 2)
+        .background(Look.field, in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private var hasTime: Binding<Bool> {
+        Binding(get: { draft.startMinute != nil }, set: { on in
+            draft.startMinute = on ? (draft.startMinute ?? 7 * 60) : nil
+            if !on { draft.inCalendar = false }
+        })
+    }
+    private var time: Binding<Date> {
+        Binding(get: { c.date(bySettingHour: (draft.startMinute ?? 420) / 60, minute: (draft.startMinute ?? 420) % 60, second: 0, of: Date()) ?? Date() },
+                set: { d in draft.startMinute = c.component(.hour, from: d) * 60 + c.component(.minute, from: d) })
+    }
+    private var day: Binding<Date> {
+        Binding(get: { draft.day.flatMap { Schedule.date(day: $0, c) } ?? Date() }, set: { draft.day = Schedule.dayString($0, c) })
+    }
+
+    private var timeCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                IconSquare(symbol: "alarm.fill", fill: Look.orange, ink: Look.soot)
+                Toggle(isOn: hasTime) { Text("Start time").font(.body.weight(.bold)).foregroundStyle(Look.text).frame(maxWidth: .infinity, alignment: .leading) }.tint(Look.orange).toggleStyle(.switch)
+                    .accessibilityIdentifier("hasTime")
+            }
+            if let m = draft.startMinute {
+                HStack {
+                    DatePicker("Starts", selection: time, displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("startTime")
+                    Spacer()
+                    Text("Starts \(Schedule.clock(m)) · ends \(Schedule.clock((m + draft.totalMinutes) % 1440))")
+                        .font(.subheadline.weight(.heavy)).foregroundStyle(Look.orange).accessibilityIdentifier("startsEnds")
+                }
+            }
+            Divider()
+            HStack(spacing: 8) {
+                IconSquare(symbol: "repeat", fill: Look.moss)
+                Text("Repeat on").font(.body.weight(.bold)).foregroundStyle(Look.text)
+                Spacer()
+                Text(Schedule.repeatText(draft)).font(.footnote.weight(.bold)).foregroundStyle(Look.moss).accessibilityIdentifier("repeatText")
+            }
+            HStack(spacing: 4) {
+                ForEach(1...7, id: \.self) { d in
+                    let on = draft.weekdays.contains(d)
+                    Button {
+                        if on { draft.weekdays.removeAll { $0 == d } } else { draft.weekdays.append(d); draft.weekdays.sort() }
+                    } label: {
+                        Text(Schedule.dayNames[d - 1]).font(.subheadline.weight(.heavy)).frame(maxWidth: .infinity, minHeight: 32)
+                            .foregroundStyle(on ? Paint.of(2).ink : Look.soft)
+                            .background(on ? Paint.of(2).fill : Look.field, in: RoundedRectangle(cornerRadius: 7))
+                    }.buttonStyle(.plain).accessibilityIdentifier("day-\(d)").accessibilityValue(on ? "on" : "off")
+                }
+            }
+            if draft.repeats {
+                Picker("Every", selection: $draft.everyWeeks) {
+                    Text("Every week").tag(1); Text("2nd week").tag(2); Text("3rd week").tag(3); Text("4th week").tag(4)
+                }.pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("everyWeeks")
+            } else if draft.startMinute != nil {
+                HStack {
+                    Text("On one day").font(.subheadline.weight(.bold)).foregroundStyle(Look.text)
+                    Spacer()
+                    DatePicker("Day", selection: day, displayedComponents: .date).labelsHidden().accessibilityIdentifier("oneDay")
+                }
+            }
+        }.beastCard()
+    }
+
+    private var inCalendar: Binding<Bool> {
+        Binding(get: { draft.inCalendar }, set: { on in
+            draft.inCalendar = on
+            // A calendar event needs a time: switching this on sets 07:00 when there is none.
+            if on, draft.startMinute == nil { draft.startMinute = 7 * 60 }
+        })
+    }
+
+    private var switchesCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                IconSquare(symbol: "bell.fill", fill: Look.ochre, ink: Look.soot)
+                Toggle(isOn: $draft.reminders) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Reminders").font(.body.weight(.bold)).foregroundStyle(Look.text)
+                        Text(draft.startMinute == nil ? "Needs a start time." : "10 minutes before, and at start time.").font(.caption).foregroundStyle(Look.soft)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.tint(Look.ochre).toggleStyle(.switch).accessibilityIdentifier("reminders")
+            }
+            Divider()
+            HStack(spacing: 8) {
+                IconSquare(symbol: "calendar", fill: Paint.of(5).fill, ink: Paint.of(5).ink)
+                Toggle(isOn: inCalendar) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Show in Calendar").font(.body.weight(.bold)).foregroundStyle(Look.text)
+                        Text("One event for this list, kept in step. Off = only the app reminds you.").font(.caption).foregroundStyle(Look.soft)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.tint(Paint.of(5).fill).toggleStyle(.switch).accessibilityIdentifier("inCalendar")
+            }
+        }.beastCard()
+    }
+
+    private var lowerButtons: some View {
+        HStack(spacing: 6) {
+            Button { duplicate() } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
+                .buttonStyle(SlabButton(Paint.of(5), size: 17, height: 36)).accessibilityIdentifier("duplicateList")
+            Button { askRemove = true } label: { Label("Remove list", systemImage: "trash.fill") }
+                .buttonStyle(SlabButton(Paint.of(4), size: 17, height: 36)).accessibilityIdentifier("removeList")
+        }
+    }
+
+    // MARK: Doing
+
+    /// Tidies the list and saves it. False (with a line on screen) when something is missing.
+    @discardableResult private func save() -> Bool {
+        var list = draft
+        list.name = list.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        list.tasks = list.tasks.compactMap { t in
+            var t = t
+            t.name = t.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            t.minutes = min(max(t.minutes, 1), Limits.maxMinutes)
+            return t.name.isEmpty ? nil : t
+        }
+        list.tasks = Array(list.tasks.prefix(Limits.maxTasks))
+        guard !list.name.isEmpty else { problem = "Give the list a name."; return false }
+        guard !list.tasks.isEmpty else { problem = "Add at least one task with a name."; return false }
+        list.everyWeeks = min(max(list.everyWeeks, 1), Limits.maxEveryWeeks)
+        if list.repeats { if list.weekAnchor == nil { list.weekAnchor = Schedule.dayString(Date(), c) }; list.day = nil }
+        else {
+            list.everyWeeks = 1; list.weekAnchor = nil
+            // One day, no day picked: today, or tomorrow when that time has passed.
+            if let m = list.startMinute, list.day == nil {
+                let today = Schedule.dayString(Date(), c)
+                let passed = (Schedule.date(day: today, minute: m, c) ?? Date()) <= Date()
+                list.day = passed ? Schedule.dayString(c.date(byAdding: .day, value: 1, to: Date()) ?? Date(), c) : today
+            }
+        }
+        if list.startMinute == nil { list.inCalendar = false; list.day = nil }
+        problem = nil
+        draft = list
+        store.save(list)
+        if list.reminders, list.startMinute != nil { Task { _ = await Reminders.shared.ask(); runs.replan() } }
+        syncCalendar(list)
+        return true
+    }
+
+    /// Puts the list in the calendar, moves its event, or takes it out — and says so when that did not work.
+    private func syncCalendar(_ list: BeastList) {
+        guard list.inCalendar || list.calendarEventID != nil else { return }
+        let store = store
+        Task { @MainActor in
+            let result = await CalendarSync.apply(list)
+            if result.eventID != list.calendarEventID, var now = store.lists.first(where: { $0.id == list.id }) {
+                now.calendarEventID = result.eventID
+                store.save(now)
+            }
+            if let p = result.problem { store.say(p) } else if list.inCalendar { store.say("\(list.name) is in your calendar.") }
+        }
+    }
+
+    private func saveAndStart() {
+        guard save() else { return }
+        let list = draft
+        dismiss()
+        runs.start(list)
+    }
+
+    private func duplicate() {
+        guard store.lists.count < Limits.maxLists else { problem = "7 of 7 lists. Remove one to add another."; return }
+        guard save() else { return }
+        var copy = draft
+        copy.id = UUID(); copy.name += " 2"; copy.calendarEventID = nil; copy.inCalendar = false
+        copy.tasks = copy.tasks.map { BeastTask(name: $0.name, minutes: $0.minutes) }
+        store.save(copy)
+        store.say("Duplicated as \(copy.name).")
+        dismiss()
+    }
+
+    private func removeList() {
+        let list = draft
+        let store = store
+        store.remove(list)
+        store.say("\(list.name) removed.") { store.save(list) }
+        if list.calendarEventID != nil { Task { @MainActor in if let p = await CalendarSync.remove(list) { store.say(p) } } }
+        dismiss()
+    }
+}
