@@ -111,3 +111,15 @@ final class ParagonLineTests: XCTestCase {
         XCTAssertEqual(String(decoding: raw, as: UTF8.self).contains("\"inbox\":{}"), true)
     }
 }
+
+final class TonesTests: XCTestCase {
+    func testTheHappyTonesRiseAndMakeAWholeSound() {
+        let notes = Tones.happy
+        XCTAssertEqual(notes.map(\.hz), notes.map(\.hz).sorted(), "each note higher than the last")
+        let wav = Tones.wav(notes, sampleRate: 8000)
+        XCTAssertEqual(String(decoding: wav.prefix(4), as: UTF8.self), "RIFF")
+        let samples = notes.reduce(0) { $0 + Int($1.seconds * 8000) }
+        XCTAssertEqual(wav.count, 44 + samples * 2)
+        XCTAssertLessThan(Tones.seconds(Tones.beep), 0.3, "the beep stays short")
+    }
+}

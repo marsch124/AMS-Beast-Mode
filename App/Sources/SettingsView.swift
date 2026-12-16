@@ -83,6 +83,7 @@ struct SettingsView: View {
     }
 
     @AppStorage(Shout.settingKey) private var shoutQuotes = true
+    @AppStorage(Shout.happyKey) private var happyTones = true
     private var shoutCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Voice").beastHeading(Look.ochre)
@@ -91,9 +92,18 @@ struct SettingsView: View {
                 Toggle(isOn: $shoutQuotes) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Shout at each task").font(.body.weight(.bold)).foregroundStyle(Look.text)
-                        Text("As each task starts: its name, then a quote, in random order.").font(.caption).foregroundStyle(Look.soft)
+                        Text("As each task starts: its name, then a quote, then a short beep.").font(.caption).foregroundStyle(Look.soft)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.tint(Look.ochre).toggleStyle(.switch).accessibilityIdentifier("settings.shout")
+            }
+            HStack(spacing: 8) {
+                IconSquare(symbol: "music.note", fill: Look.ochre, ink: Look.soot)
+                Toggle(isOn: $happyTones) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Happy tones at the end").font(.body.weight(.bold)).foregroundStyle(Look.text)
+                        Text("Four rising notes when the whole list is done.").font(.caption).foregroundStyle(Look.soft)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.tint(Look.ochre).toggleStyle(.switch).accessibilityIdentifier("settings.happy")
             }
         }.beastCard()
     }

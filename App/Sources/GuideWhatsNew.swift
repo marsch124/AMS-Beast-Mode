@@ -6,6 +6,14 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.6.4", date: "16 Dec 2026", groups: [
+            WhatsNewGroup(title: "Sounds", symbol: "music.note", lines: [
+                "New: a short beep after each shout, so you know the voice has finished talking. Before, the voice just stopped.",
+                "New: happy tones when the whole list is done: four notes going up. Before, the end was silent.",
+                "Settings › Voice has a new switch, Happy tones at the end, on from the start. The beep comes with the shout and is off when the shout is off.",
+                "Ending early with End plays no tones.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.6.3", date: "16 Dec 2026", groups: [
             WhatsNewGroup(title: "The shout", symbol: "speaker.wave.3.fill", lines: [
                 "The voice now says the task's name first, then the quote, such as: Make the bed. Stay hard! Before, it said only the quote.",
