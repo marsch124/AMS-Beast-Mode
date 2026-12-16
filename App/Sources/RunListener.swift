@@ -37,6 +37,20 @@ enum Prefs {
     static var callOuts: Bool { on(callOutsKey) }
     static var voiceCommands: Bool { on(voiceCommandsKey) }
     static var beastPops: Bool { on(beastPopsKey) }
+    /// 0.7 (the owner's wish): one loudness each for the voice, the tones and the background sound, 0…1.
+    static let voiceVolumeKey = "volumeVoice"
+    static let tonesVolumeKey = "volumeTones"
+    static let soundVolumeKey = "volumeSound"
+    private static func level(_ key: String) -> Float {
+        let v = UserDefaults.standard.object(forKey: key) as? Double ?? 1
+        return Float(min(max(v, 0), 1))
+    }
+    /// The shouts and the call-outs.
+    static var voiceVolume: Float { level(voiceVolumeKey) }
+    /// The beep after a shout, the happy tones, the beep after a voice command.
+    static var tonesVolume: Float { level(tonesVolumeKey) }
+    /// The list's background sound (rain, drums, clock, heartbeat).
+    static var soundVolume: Float { level(soundVolumeKey) }
     /// Never any sound, microphone or music in a test or picture run.
     static var quiet: Bool { ProcessInfo.processInfo.arguments.contains("-uiTesting") }
 }

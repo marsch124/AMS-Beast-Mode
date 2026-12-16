@@ -17,6 +17,7 @@ struct SettingsView: View {
             helpCard
             remindersCard
             shoutCard
+            volumeCard
             beastCard
             nodCard
             SettingsICloudCard()
@@ -144,6 +145,36 @@ struct SettingsView: View {
                 }.tint(Look.ochre).toggleStyle(.switch).accessibilityIdentifier("settings.voiceCommands")
             }
         }.beastCard()
+    }
+
+    @AppStorage(Prefs.voiceVolumeKey) private var volumeVoice = 1.0
+    @AppStorage(Prefs.tonesVolumeKey) private var volumeTones = 1.0
+    @AppStorage(Prefs.soundVolumeKey) private var volumeSound = 1.0
+    /// 0.7 (the owner's wish): one loudness for each kind of sound the app makes.
+    private var volumeCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Volume").beastHeading(Look.blue)
+            volumeRow("Voice", "Shouts and call-outs.", "speaker.wave.3.fill", $volumeVoice, "voice")
+            volumeRow("Tones", "The beeps and the happy tones.", "music.note", $volumeTones, "tones")
+            volumeRow("Background sound", "Rain, drums, clock or heartbeat.", "waveform", $volumeSound, "sound")
+            Text("Your own music is set with the volume buttons, as always.").font(.caption).foregroundStyle(Look.soft)
+        }.beastCard()
+    }
+
+    private func volumeRow(_ title: String, _ sub: String, _ symbol: String, _ value: Binding<Double>, _ id: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                IconSquare(symbol: symbol, fill: Look.blue, ink: Look.ivory)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).font(.body.weight(.bold)).foregroundStyle(Look.text)
+                    Text(sub).font(.caption).foregroundStyle(Look.soft)
+                }
+                Spacer(minLength: 4)
+                Text(value.wrappedValue < 0.005 ? "Off" : "\(Int((value.wrappedValue * 100).rounded())) %")
+                    .font(.body.weight(.heavy)).monospacedDigit().foregroundStyle(Look.blue).accessibilityIdentifier("settings.volume.\(id).value")
+            }
+            Slider(value: value, in: 0...1, step: 0.05).tint(Look.blue).accessibilityLabel("\(title) volume").accessibilityIdentifier("settings.volume.\(id)")
+        }
     }
 
     private var beastCard: some View {
