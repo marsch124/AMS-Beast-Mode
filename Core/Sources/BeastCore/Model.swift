@@ -17,7 +17,7 @@ public struct BeastTask: Identifiable, Equatable, Hashable, Sendable {
     public var id: UUID
     public var name: String
     public var minutes: Int
-    public init(id: UUID = UUID(), name: String = "", minutes: Int = 5) {
+    public init(id: UUID = UUID(), name: String = "", minutes: Int = 3) {
         self.id = id; self.name = name; self.minutes = minutes
     }
 }
@@ -39,6 +39,11 @@ public struct BeastList: Identifiable, Equatable, Sendable {
     public var everyWeeks: Int
     /// A day in the week the counting of "every N weeks" starts from, "yyyy-MM-dd".
     public var weekAnchor: String?
+    /// Every month on this day: 1…31; 32 = the last day. A month without that day takes its last day. nil = not so.
+    public var monthDay: Int?
+    /// Every month on the 1st…4th (5 = last) `monthWeekday` (1 = Monday … 7 = Sunday). nil = not so.
+    public var monthWeek: Int?
+    public var monthWeekday: Int?
     /// The owner's switch: show this list as an event in Apple Calendar.
     public var inCalendar: Bool
     /// The calendar's own name for that event, so any device finds it again.
@@ -53,16 +58,20 @@ public struct BeastList: Identifiable, Equatable, Sendable {
 
     public init(id: UUID = UUID(), name: String = "", paint: Int = 0, tasks: [BeastTask] = [], startMinute: Int? = nil,
                 day: String? = nil, weekdays: [Int] = [], everyWeeks: Int = 1, weekAnchor: String? = nil,
+                monthDay: Int? = nil, monthWeek: Int? = nil, monthWeekday: Int? = nil,
                 inCalendar: Bool = false, calendarEventID: String? = nil, reminders: Bool = true, order: Int = 0,
                 changedAt: Date = Date(), removedAt: Date? = nil) {
         self.id = id; self.name = name; self.paint = paint; self.tasks = tasks; self.startMinute = startMinute
         self.day = day; self.weekdays = weekdays; self.everyWeeks = everyWeeks; self.weekAnchor = weekAnchor
+        self.monthDay = monthDay; self.monthWeek = monthWeek; self.monthWeekday = monthWeekday
         self.inCalendar = inCalendar; self.calendarEventID = calendarEventID; self.reminders = reminders
         self.order = order; self.changedAt = changedAt; self.removedAt = removedAt
     }
 
     public var totalMinutes: Int { tasks.reduce(0) { $0 + $1.minutes } }
-    public var repeats: Bool { !weekdays.isEmpty }
+    /// Every month, on a day of the month or on the nth weekday.
+    public var isMonthly: Bool { weekdays.isEmpty && (monthDay != nil || (monthWeek != nil && monthWeekday != nil)) }
+    public var repeats: Bool { !weekdays.isEmpty || isMonthly }
     public var isRemoved: Bool { removedAt != nil }
 }
 

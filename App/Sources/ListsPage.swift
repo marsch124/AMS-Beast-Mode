@@ -39,6 +39,7 @@ struct ListsPage: View {
             .frame(maxWidth: 1000)
             .frame(maxWidth: .infinity)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { settingsButton }
         .background(Look.page.ignoresSafeArea())
         .sheet(item: $editing) { list in
             ListEditor(list: list, isNew: !store.lists.contains { $0.id == list.id })
@@ -52,6 +53,7 @@ struct ListsPage: View {
             // Tests and pictures: "-open:list" (the first list), "-open:new", "-open:settings", "-open:log", "-open:guide", "-open:news".
             switch RunMode.openKey {
             case "list": editing = store.lists.first
+            case "monthly": editing = store.lists.first { $0.isMonthly }
             case "new": newList()
             case "settings": showSettings = true
             case "log": showHistory = true
@@ -68,20 +70,24 @@ struct ListsPage: View {
         }
     }
 
+    /// The mark and the name, centred on the app's own colour.
     private var header: some View {
-        HStack(spacing: 6) {
-            BeastMarkView(color: Look.rust).frame(width: 38, height: 38)
-            Text("BEAST MODE").font(Look.heavy(34)).foregroundStyle(Look.text).lineLimit(1).minimumScaleFactor(0.6)
-            Spacer(minLength: 4)
-            Button { showHistory = true } label: {
-                Label("Log", systemImage: "list.bullet.clipboard.fill").font(.subheadline.weight(.bold))
-                    .padding(.horizontal, 8).frame(height: 34).foregroundStyle(Paint.of(5).ink).background(Paint.of(5).fill, in: RoundedRectangle(cornerRadius: 7))
-            }.buttonStyle(.plain).accessibilityIdentifier("openLog")
-            Button { showSettings = true } label: {
-                Image(systemName: "gearshape.fill").font(.system(size: 20, weight: .bold))
-                    .frame(width: 34, height: 34).foregroundStyle(Look.ivory).background(Look.fur, in: RoundedRectangle(cornerRadius: 7))
-            }.buttonStyle(.plain).accessibilityLabel("Settings").accessibilityIdentifier("openSettings")
+        HStack(spacing: 8) {
+            BeastMarkView(color: Look.ivory).frame(width: 38, height: 38)
+            Text("BEAST MODE").font(Look.heavy(34)).foregroundStyle(Look.ivory).lineLimit(1).minimumScaleFactor(0.6)
         }
+        .frame(maxWidth: .infinity)
+        .beastCard(Look.rust, pad: 8)
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+    }
+
+    /// Settings sits down at the right, always in reach. (The log is in Settings.)
+    private var settingsButton: some View {
+        Button { showSettings = true } label: {
+            Image(systemName: "gearshape.fill").font(.system(size: 24, weight: .bold))
+                .frame(width: 46, height: 46).foregroundStyle(Look.ivory).background(Look.fur, in: RoundedRectangle(cornerRadius: 10))
+        }.buttonStyle(.plain).accessibilityLabel("Settings").accessibilityIdentifier("openSettings")
+            .frame(maxWidth: .infinity, alignment: .trailing).padding(.horizontal, 8).padding(.bottom, 6)
     }
 
     private func runningCard(_ r: ActiveRun) -> some View {
@@ -106,7 +112,7 @@ struct ListsPage: View {
         if let (list, at) = coming {
             HStack(spacing: 8) {
                 IconSquare(symbol: "alarm.fill", fill: Look.ochre, ink: Look.soot, side: 28)
-                Text("NEXT · \(list.name) · \(dayAndTime(at, now: now)) · \(inWords(now, to: at))")
+                Text("\(list.name) · \(dayAndTime(at, now: now))")
                     .font(.footnote.weight(.heavy)).textCase(.uppercase).foregroundStyle(Look.ochre).lineLimit(2)
                 Spacer(minLength: 0)
             }.beastCard(Look.card, pad: 6).accessibilityIdentifier("nextCard")

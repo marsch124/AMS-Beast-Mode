@@ -27,7 +27,7 @@ enum GuideParts {
                 "Tap a list to change it.",
                 "Start runs it at once.",
                 "Drag a list to move it.",
-                "Log shows every finished Beast Mode; the gear opens Settings.",
+                "The gear, down at the right, opens Settings and the Log.",
             ]),
             GuidePart(key: "list", title: "Build a list", symbol: "square.and.pencil", tint: Look.orange, lines: [
                 "Give the list a name and pick one of seven colours.",
@@ -38,8 +38,9 @@ enum GuideParts {
             ]),
             GuidePart(key: "list-2", title: "Time, repeat, reminders, Calendar", symbol: "alarm.fill", tint: Look.moss, lines: [
                 "Start time says when the list begins and when it ends.",
-                "Pick weekdays to repeat, or one day.",
-                "A repeat can be every week, or every 2nd, 3rd or 4th week.",
+                "Repeat: Never (one day), Weekly or Monthly.",
+                "Weekly: pick the weekdays, every week or every 2nd, 3rd or 4th week.",
+                "Monthly: a date, or a weekday such as the first Monday.",
                 "Reminders come 10 minutes before and at the start time.",
                 "Show in Calendar keeps one event for the list.",
             ]),

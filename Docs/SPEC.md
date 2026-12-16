@@ -70,7 +70,7 @@ The splash has its own colours: charcoal 161618, fur C4561A, deep fur 8A3F1C, ba
 
 ### 3.1 The front page (`ListsPage`)
 
-Top row: the mark and "BEAST MODE"; the button "Log" (opens the log); the gear (opens Settings). A card "RUNNING NOW" (list name, "task n of m", "Back to it") shows while a Beast Mode is running. A card "NEXT" shows the soonest next start of all lists: "NEXT · name · Today 07:00 · in 12 min" (refreshed every 30 seconds; the day word is Today, Tomorrow, a weekday within 7 days, else "Fri 8 Jan"; the wait reads "now", "in n min", "in n h", "in n days").
+Top row: the mark and "BEAST MODE"; the button "Log" (opens the log); the gear (opens Settings). A card "RUNNING NOW" (list name, "task n of m", "Back to it") shows while a Beast Mode is running. A card "NEXT" shows the soonest next start of all lists: "name · Today 07:00" (0.2: without the word NEXT and without the wait) (refreshed every 30 seconds; the day word is Today, Tomorrow, a weekday within 7 days, else "Fri 8 Jan"; the wait reads "now", "in n min", "in n h", "in n days").
 The lists stand in a grid (cards at least 300 pt wide), in the owner's order. A list card is a full-colour block with a toothed edge, the name in capitals, the line "6 tasks · 45 min · Mon Wed Fri 07:00" (see 4.3), a bell with "Reminders" (when reminders are on and a start time is set), a calendar with "In Calendar" (when the Calendar switch is on). A tap opens the list editor; the play button "Start" runs it. A list is picked up and dropped on another to move it (`store.reorder`); only lists that moved are stamped.
 Empty: the card "Build your first list". Below: "n of 7 lists" and the button NEW LIST. At 7 lists the text reads "7 of 7 lists. Remove one to add another." and the button is gone; New list (also Command N) then says the same in a message.
 A new list gets the first colour no other list uses (else Rust) and one empty task.
@@ -248,3 +248,19 @@ No widget other than the Lock Screen clock. No import. The Lock Screen clock is 
 - Undo of "Remove list" brings the list back without its old calendar event and makes a new one when "Show in Calendar" is on.
 - Command N and a tapped "in 10 minutes" reminder do nothing while a list is open for editing.
 - Known, left as it is in 0.1: the shared file is read and written on the main thread (as in AMS Dive Log); the 7-list rule is not enforced when two devices merge; a calendar event in a calendar that is not in iCloud is doubled by a second device.
+
+### Changed in 0.2 (16 Dec 2026) — file format 2
+- A new task starts at 3 minutes (was 5). "Add task" stands at the right of its card.
+- Time card: "Starts 07:00 · ends 07:45" at the left in the text colour; the time picker at the right.
+- Front page top card: "<list> · <day> <time>" only.
+- Repeat card: heading "Repeat", a choice Never / Weekly / Monthly (`ListEditor.mode`).
+  - Never: with a start time, "On one day" and a date picker (as before).
+  - Weekly: seven day buttons and "Every week / 2nd / 3rd / 4th week" (always shown). Save with no weekday: "Pick at least one weekday, or set Repeat to Never."
+  - Monthly: a choice "On a date" / "On a weekday"; "Every month on the" and menus: the 1st…31st or "Last day" (`monthDay` 1…31, 32 = last day; a month without that day takes its last day), or First / Second / Third / Fourth / Last (`monthWeek` 1…5) and Monday…Sunday (`monthWeekday` 1…7).
+  - Save keeps only the chosen way's picks (`shaped`): weekly clears the month fields; monthly clears weekdays, everyWeeks, weekAnchor and day.
+- `BeastList.isMonthly`, `repeats` = weekly or monthly. `Schedule.isOn`: date = day of month equals min(monthDay, days in month); nth weekday = (day − 1) / 7 + 1 equals monthWeek, Last = day + 7 beyond the month's end. `nextStart` looks 70 days ahead.
+- Texts: "Monthly · the 16th", "Monthly · last day", "1st Mon of the month", "Last Fri of the month".
+- Calendar: monthly rule; the 29th–31st as "the last of the days 28…d" (set position −1), last day as day −1, nth weekday with its week number (Last = −1).
+- File format 2 (three new list fields). A device still on 0.1 shows "Update this device first" once a 0.2 device has saved.
+- Front page: the header is a rust panel (`Look.rust`) with the mark and "BEAST MODE" in ivory, centred. No buttons in it. The gear (46 pt, fur grey) sits at the bottom right of the window, above the safe area (`settingsButton`), and opens Settings.
+- The Log is the first row of Settings ("Log · Every finished Beast Mode, newest first", identifier openLog) and opens over Settings. The front page has no Log button.

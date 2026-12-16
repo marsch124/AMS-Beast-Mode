@@ -12,10 +12,15 @@ struct ListEditor: View {
     @State private var dragging: UUID?
     @State private var askRemove = false
     @FocusState private var focus: UUID?
+    enum RepeatMode { case never, weekly, monthly }
+    @State private var mode: RepeatMode
+    @State private var byWeekday: Bool
     let isNew: Bool
 
     init(list: BeastList, isNew: Bool) {
         _draft = State(initialValue: list)
+        _mode = State(initialValue: list.isMonthly ? .monthly : (list.weekdays.isEmpty ? .never : .weekly))
+        _byWeekday = State(initialValue: list.monthDay == nil && list.monthWeek != nil)
         self.isNew = isNew
     }
 
@@ -96,6 +101,7 @@ struct ListEditor: View {
                     Label("Add task · \(draft.tasks.count) of \(Limits.maxTasks)", systemImage: "plus.circle.fill")
                         .font(.subheadline.weight(.heavy)).foregroundStyle(Look.moss).frame(minHeight: 30)
                 }.buttonStyle(.plain).accessibilityIdentifier("addTask")
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             } else {
                 Text("7 of 7 tasks. A Beast Mode is short on purpose.").font(.footnote.weight(.semibold)).foregroundStyle(Look.soft)
             }
@@ -163,19 +169,76 @@ struct ListEditor: View {
             }
             if let m = draft.startMinute {
                 HStack {
-                    DatePicker("Starts", selection: time, displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("startTime")
-                    Spacer()
                     Text("Starts \(Schedule.clock(m)) · ends \(Schedule.clock((m + draft.totalMinutes) % 1440))")
-                        .font(.subheadline.weight(.heavy)).foregroundStyle(Look.orange).accessibilityIdentifier("startsEnds")
+                        .font(.subheadline.weight(.heavy)).foregroundStyle(Look.text).accessibilityIdentifier("startsEnds")
+                    Spacer()
+                    DatePicker("Starts", selection: time, displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("startTime")
                 }
             }
             Divider()
             HStack(spacing: 8) {
                 IconSquare(symbol: "repeat", fill: Look.moss)
-                Text("Repeat on").font(.body.weight(.bold)).foregroundStyle(Look.text)
+                Text("Repeat").font(.body.weight(.bold)).foregroundStyle(Look.text)
                 Spacer()
-                Text(Schedule.repeatText(draft)).font(.footnote.weight(.bold)).foregroundStyle(Look.moss).accessibilityIdentifier("repeatText")
+                Text(Schedule.repeatText(shaped(draft))).font(.footnote.weight(.bold)).foregroundStyle(Look.moss).accessibilityIdentifier("repeatText")
             }
+            Picker("Repeat", selection: $mode) {
+                Text("Never").tag(RepeatMode.never); Text("Weekly").tag(RepeatMode.weekly); Text("Monthly").tag(RepeatMode.monthly)
+            }.pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("repeatMode")
+            if mode == .weekly { weeklyRows }
+            if mode == .monthly { monthlyRows }
+            if mode == .never, draft.startMinute != nil {
+                HStack {
+                    Text("On one day").font(.subheadline.weight(.bold)).foregroundStyle(Look.text)
+                    Spacer()
+                    DatePicker("Day", selection: day, displayedComponents: .date).labelsHidden().accessibilityIdentifier("oneDay")
+                }
+            }
+        }.beastCard()
+    }
+
+    /// The draft as Save would keep it for the chosen way of repeating (the other way's picks are left out).
+    private func shaped(_ list: BeastList) -> BeastList {
+        var l = list
+        if mode != .weekly { l.weekdays = []; l.everyWeeks = 1; l.weekAnchor = nil }
+        if mode != .monthly { l.monthDay = nil; l.monthWeek = nil; l.monthWeekday = nil }
+        else if byWeekday { l.monthDay = nil; l.monthWeek = l.monthWeek ?? 1; l.monthWeekday = l.monthWeekday ?? 1 }
+        else { l.monthWeek = nil; l.monthWeekday = nil; l.monthDay = l.monthDay ?? 1 }
+        return l
+    }
+
+    private func pickMenu<V: Hashable>(_ title: String, _ value: Binding<V>, _ choices: [(V, String)], id: String) -> some View {
+        Menu {
+            Picker(title, selection: value) { ForEach(choices, id: \.0) { c in Text(c.1).tag(c.0) } }.pickerStyle(.inline)
+        } label: {
+            Text(choices.first { $0.0 == value.wrappedValue }?.1 ?? title).font(.subheadline.weight(.heavy)).foregroundStyle(Paint.of(2).ink)
+                .padding(.horizontal, 10).frame(minHeight: 32).background(Paint.of(2).fill, in: RoundedRectangle(cornerRadius: 7))
+        }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().accessibilityIdentifier(id)
+    }
+
+    @ViewBuilder private var monthlyRows: some View {
+        Picker("Monthly on", selection: $byWeekday) {
+            Text("On a date").tag(false); Text("On a weekday").tag(true)
+        }.pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("monthlyKind")
+        HStack(spacing: 6) {
+            Text("Every month on the").font(.subheadline.weight(.bold)).foregroundStyle(Look.text)
+            Spacer()
+            if byWeekday {
+                pickMenu("Which", Binding(get: { draft.monthWeek ?? 1 }, set: { draft.monthWeek = $0 }),
+                         (1...5).map { ($0, Schedule.weekNames[$0 - 1]) }, id: "monthWeek")
+                pickMenu("Weekday", Binding(get: { draft.monthWeekday ?? 1 }, set: { draft.monthWeekday = $0 }),
+                         (1...7).map { ($0, Schedule.fullDayNames[$0 - 1]) }, id: "monthWeekday")
+            } else {
+                pickMenu("Day", Binding(get: { draft.monthDay ?? 1 }, set: { draft.monthDay = $0 }),
+                         (1...31).map { ($0, Schedule.ordinal($0)) } + [(32, "Last day")], id: "monthDay")
+            }
+        }
+        if !byWeekday, (29...31).contains(draft.monthDay ?? 1) {
+            Text("In a shorter month it is the last day.").font(.caption).foregroundStyle(Look.soft)
+        }
+    }
+
+    @ViewBuilder private var weeklyRows: some View {
             HStack(spacing: 4) {
                 ForEach(1...7, id: \.self) { d in
                     let on = draft.weekdays.contains(d)
@@ -188,18 +251,9 @@ struct ListEditor: View {
                     }.buttonStyle(.plain).accessibilityIdentifier("day-\(d)").accessibilityValue(on ? "on" : "off")
                 }
             }
-            if draft.repeats {
-                Picker("Every", selection: $draft.everyWeeks) {
-                    Text("Every week").tag(1); Text("2nd week").tag(2); Text("3rd week").tag(3); Text("4th week").tag(4)
-                }.pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("everyWeeks")
-            } else if draft.startMinute != nil {
-                HStack {
-                    Text("On one day").font(.subheadline.weight(.bold)).foregroundStyle(Look.text)
-                    Spacer()
-                    DatePicker("Day", selection: day, displayedComponents: .date).labelsHidden().accessibilityIdentifier("oneDay")
-                }
-            }
-        }.beastCard()
+            Picker("Every", selection: $draft.everyWeeks) {
+                Text("Every week").tag(1); Text("2nd week").tag(2); Text("3rd week").tag(3); Text("4th week").tag(4)
+            }.pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("everyWeeks")
     }
 
     private var inCalendar: Binding<Bool> {
@@ -258,8 +312,11 @@ struct ListEditor: View {
         list.tasks = Array(list.tasks.prefix(Limits.maxTasks))
         guard !list.name.isEmpty else { problem = "Give the list a name."; return false }
         guard !list.tasks.isEmpty else { problem = "Add at least one task with a name."; return false }
+        list = shaped(list)
+        if mode == .weekly, list.weekdays.isEmpty { problem = "Pick at least one weekday, or set Repeat to Never."; return false }
         list.everyWeeks = min(max(list.everyWeeks, 1), Limits.maxEveryWeeks)
-        if list.repeats { if list.weekAnchor == nil { list.weekAnchor = Schedule.dayString(Date(), c) }; list.day = nil }
+        if list.isMonthly { list.day = nil }
+        else if list.repeats { if list.weekAnchor == nil { list.weekAnchor = Schedule.dayString(Date(), c) }; list.day = nil }
         else {
             list.everyWeeks = 1; list.weekAnchor = nil
             // One day, no day picked: today, or tomorrow when that time has passed.

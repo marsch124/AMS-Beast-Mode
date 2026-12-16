@@ -97,6 +97,18 @@ enum CalendarSync {
     private static func rule(_ list: BeastList) -> EKRecurrenceRule {
         let days = Set(list.weekdays.filter { (1...7).contains($0) }).sorted()
             .compactMap { EKWeekday(rawValue: $0 % 7 + 1) }.map { EKRecurrenceDayOfWeek($0) }
+        if list.isMonthly {
+            if let d = list.monthDay {
+                // The 29th to 31st fall on the month's last day when it is shorter: "the last of 28…d".
+                let dayList: [NSNumber] = d >= 32 ? [-1] : (d <= 28 ? [NSNumber(value: d)] : (28...d).map { NSNumber(value: $0) })
+                return EKRecurrenceRule(recurrenceWith: .monthly, interval: 1, daysOfTheWeek: nil, daysOfTheMonth: dayList,
+                                        monthsOfTheYear: nil, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: (29...31).contains(d) ? [-1] : nil, end: nil)
+            }
+            let w = list.monthWeek ?? 1, wd = min(max(list.monthWeekday ?? 1, 1), 7)
+            let day = EKRecurrenceDayOfWeek(EKWeekday(rawValue: wd % 7 + 1) ?? .monday, weekNumber: w >= 5 ? -1 : w)
+            return EKRecurrenceRule(recurrenceWith: .monthly, interval: 1, daysOfTheWeek: [day], daysOfTheMonth: nil,
+                                    monthsOfTheYear: nil, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: nil)
+        }
         let every = min(max(list.everyWeeks, 1), Limits.maxEveryWeeks)
         return EKRecurrenceRule(recurrenceWith: .weekly, interval: every, daysOfTheWeek: days, daysOfTheMonth: nil,
                                 monthsOfTheYear: nil, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: nil)

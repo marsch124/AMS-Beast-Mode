@@ -22,7 +22,7 @@ extension BeastTask: Codable {
 extension BeastList: Record {
     public static var kindName: String { "List" }
     enum CodingKeys: String, CodingKey {
-        case id, name, paint, tasks, startMinute, day, weekdays, everyWeeks, weekAnchor, inCalendar, calendarEventID, reminders, order, changedAt, removedAt
+        case id, name, paint, tasks, startMinute, day, weekdays, everyWeeks, weekAnchor, monthDay, monthWeek, monthWeekday, inCalendar, calendarEventID, reminders, order, changedAt, removedAt
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -30,6 +30,7 @@ extension BeastList: Record {
                   name: try c.get(.name, ""), paint: try c.get(.paint, 0), tasks: try c.get(.tasks, []),
                   startMinute: try c.opt(.startMinute), day: try c.opt(.day), weekdays: try c.get(.weekdays, []),
                   everyWeeks: try c.get(.everyWeeks, 1), weekAnchor: try c.opt(.weekAnchor),
+                  monthDay: try c.opt(.monthDay), monthWeek: try c.opt(.monthWeek), monthWeekday: try c.opt(.monthWeekday),
                   inCalendar: try c.get(.inCalendar, false), calendarEventID: try c.opt(.calendarEventID),
                   reminders: try c.get(.reminders, true), order: try c.get(.order, 0),
                   // No stamp in the file: older than anything, so it never wins a merge by accident.
@@ -41,6 +42,8 @@ extension BeastList: Record {
         try c.encode(tasks, forKey: .tasks); try c.encodeIfPresent(startMinute, forKey: .startMinute)
         try c.encodeIfPresent(day, forKey: .day); try c.encode(weekdays, forKey: .weekdays)
         try c.encode(everyWeeks, forKey: .everyWeeks); try c.encodeIfPresent(weekAnchor, forKey: .weekAnchor)
+        try c.encodeIfPresent(monthDay, forKey: .monthDay); try c.encodeIfPresent(monthWeek, forKey: .monthWeek)
+        try c.encodeIfPresent(monthWeekday, forKey: .monthWeekday)
         try c.encode(inCalendar, forKey: .inCalendar); try c.encodeIfPresent(calendarEventID, forKey: .calendarEventID)
         try c.encode(reminders, forKey: .reminders); try c.encode(order, forKey: .order)
         try c.encode(changedAt, forKey: .changedAt); try c.encodeIfPresent(removedAt, forKey: .removedAt)

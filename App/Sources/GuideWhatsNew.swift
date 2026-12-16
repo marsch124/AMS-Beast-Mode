@@ -6,6 +6,37 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.2", date: "16 Dec 2026", groups: [
+            WhatsNewGroup(title: "Repeat", symbol: "repeat", lines: [
+                "New: a list can repeat every month. Pick a date (the 1st to the 31st, or the last day), or a weekday such as the first Monday or the last Friday.",
+                "A date the month does not have, such as the 31st in February, falls on the month's last day.",
+                "Repeat now has three choices in a row: Never, Weekly and Monthly. Before, you only saw the weekday buttons.",
+                "Weekly always shows Every week, 2nd week, 3rd week and 4th week. Before, that row came only after you picked a weekday.",
+                "Weekly with no weekday picked is not saved; the page asks for a weekday.",
+                "Show in Calendar makes a monthly event for a monthly list.",
+            ]),
+            WhatsNewGroup(title: "The list page", symbol: "square.and.pencil", lines: [
+                "Add task now stands at the right. Before, it stood at the left.",
+                "A new task starts at 3 minutes. Before, it was 5.",
+                "The start time is set at the right. Before, it was at the left.",
+                "The line with Starts and ends is black and stands at the left. Before, it was orange and at the right.",
+            ]),
+            WhatsNewGroup(title: "The front page", symbol: "alarm.fill", lines: [
+                "The top line shows only the list and its time, such as Inbox zero, Today 16:00. Before, it also said Next and how long until then.",
+                "The beast mark and BEAST MODE stand in the middle on a rust panel. Before, they stood at the left on the plain page.",
+                "The gear for Settings is down at the right corner. Before, it was up at the right.",
+                "The Log has moved into Settings, as its first row. Before, it was a button on the front page.",
+            ]),
+            WhatsNewGroup(title: "Fixed", symbol: "wrench.and.screwdriver.fill", lines: [
+                "A tap on the reminder at start time now starts the list also when the app was closed.",
+                "An eighth list can no longer slip in from another device or through Undo.",
+                "Undo after Remove list makes a new calendar event when the list is in Calendar.",
+                "The app says so when a list has Reminders on but reminders are not allowed.",
+                "With few lists, reminders are planned further ahead: 30 starts for one list, where it was 4.",
+                "On the Mac the list's name is no longer cut in half, and Command N does nothing while a list is open.",
+                "Update the iPhone and the Mac together: this version writes a newer file, and the older one then asks for the update.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.1", date: "16 Dec 2026", groups: [
             WhatsNewGroup(title: "Lists and tasks", symbol: "list.number", lines: [
                 "You keep up to 7 lists. Each has a name and one of seven colours: Rust, Orange, Moss, Ochre, Maroon, Storm and Plum.",

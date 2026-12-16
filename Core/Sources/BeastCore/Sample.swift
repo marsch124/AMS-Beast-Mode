@@ -23,7 +23,7 @@ public enum Sample {
         let garage = BeastList(id: id(4), name: "Garage raid", paint: 3, tasks: tasks(400, [
             ("Empty the shelves", 15), ("Sort keep or go", 20), ("Sweep the floor", 10), ("Hang the tools", 15),
             ("Bikes in a row", 10), ("Boxes labelled", 10), ("Load the car for the tip", 10),
-        ]), reminders: false, order: 3, changedAt: made)
+        ]), startMinute: 9 * 60, monthWeek: 1, monthWeekday: 6, reminders: false, order: 3, changedAt: made)
 
         // Two finished Beast Modes of "Morning attack": yesterday and three days ago, both from 07:00.
         func run(_ n: Int, daysAgo: Int, actual: [Int], skipped: Int?) -> RunRecord {

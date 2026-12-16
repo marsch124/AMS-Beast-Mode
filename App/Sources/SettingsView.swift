@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showGuide = false
     @State private var showNews = false
+    @State private var showLog = false
     @State private var notifications: UNAuthorizationStatus?
 
     var body: some View {
@@ -20,6 +21,7 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $showGuide) { GuideView() }
         .sheet(isPresented: $showNews) { WhatsNewView() }
+        .sheet(isPresented: $showLog) { HistoryView() }
         .task { await refreshNotifications() }
     }
 
@@ -27,6 +29,9 @@ struct SettingsView: View {
 
     private var helpCard: some View {
         VStack(alignment: .leading, spacing: 6) {
+            Button { showLog = true } label: {
+                SettingsRow(symbol: "list.bullet.clipboard.fill", fill: Paint.of(1).fill, ink: Paint.of(1).ink, title: "Log", sub: "Every finished Beast Mode, newest first", chevron: true)
+            }.buttonStyle(.plain).accessibilityIdentifier("openLog")
             Text("Help").beastHeading(Look.rust)
             Button { showGuide = true } label: {
                 SettingsRow(symbol: "questionmark", fill: Paint.of(5).fill, ink: Paint.of(5).ink, title: "How it works", sub: "A short guide with pictures", chevron: true)

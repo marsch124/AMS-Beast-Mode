@@ -16,6 +16,23 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(Schedule.repeatText(list), "Every 2nd week · Mon Fri")
     }
 
+    func testMonthlyOnADayAndOnTheNthWeekday() {
+        // Invented: the 31st at 09:00 — February 2027 has 28 days, so it is the 28th there.
+        var list = BeastList(name: "Garage raid", startMinute: 540, monthDay: 31)
+        XCTAssertEqual(Schedule.nextStart(list, after: at("2027-01-31", 540), c), at("2027-02-28", 540))
+        XCTAssertEqual(Schedule.nextStart(list, after: at("2027-02-28", 540), c), at("2027-03-31", 540))
+        XCTAssertEqual(Schedule.repeatText(list), "Monthly · the 31st")
+        // The first Monday of each month: 1 Feb 2027 and 1 Mar 2027 are Mondays, then 5 Apr.
+        list = BeastList(name: "Garage raid", startMinute: 540, monthWeek: 1, monthWeekday: 1)
+        XCTAssertEqual(Schedule.nextStart(list, after: at("2027-01-05", 0), c), at("2027-02-01", 540))
+        XCTAssertEqual(Schedule.nextStart(list, after: at("2027-03-01", 540), c), at("2027-04-05", 540))
+        XCTAssertEqual(Schedule.repeatText(list), "1st Mon of the month")
+        // The last Friday: 26 Feb 2027.
+        list.monthWeek = 5; list.monthWeekday = 5
+        XCTAssertEqual(Schedule.nextStart(list, after: at("2027-02-01", 0), c), at("2027-02-26", 540))
+        XCTAssertEqual(Schedule.repeatText(list), "Last Fri of the month")
+    }
+
     func testOneDayListAndNoTime() {
         var list = BeastList(name: "Garage raid", startMinute: 600, day: "2027-02-06")
         XCTAssertEqual(Schedule.nextStart(list, after: at("2027-02-01", 0), c), at("2027-02-06", 600))

@@ -1,6 +1,6 @@
 import Foundation
 
-/// When a list is on: its one day, or its weekdays every N weeks.
+/// When a list is on: its one day, its weekdays every N weeks, or every month (a day, or the nth weekday).
 public enum Schedule {
     /// Weeks start on Monday, in the given time zone.
     public static func calendar(_ zone: TimeZone = .current) -> Calendar {
@@ -43,6 +43,13 @@ public enum Schedule {
     /// Is the list on, on this day?
     public static func isOn(_ list: BeastList, day: Date, _ c: Calendar) -> Bool {
         guard list.repeats else { return list.day == dayString(day, c) }
+        if list.isMonthly {
+            let dom = c.component(.day, from: day)
+            let last = c.range(of: .day, in: .month, for: day)?.count ?? 31
+            if let d = list.monthDay { return dom == min(max(d, 1), last) }
+            guard let w = list.monthWeek, let wd = list.monthWeekday, weekday(day, c) == wd else { return false }
+            return w >= 5 ? dom + 7 > last : (dom - 1) / 7 + 1 == w
+        }
         guard list.weekdays.contains(weekday(day, c)) else { return false }
         let every = min(max(list.everyWeeks, 1), Limits.maxEveryWeeks)
         guard every > 1 else { return true }
@@ -60,7 +67,7 @@ public enum Schedule {
             return at
         }
         let today = c.startOfDay(for: after)
-        for step in 0...(7 * Limits.maxEveryWeeks + 7) {
+        for step in 0...70 {   // the longest wait: a 5-week month before the next nth weekday
             guard let day = c.date(byAdding: .day, value: step, to: today), isOn(list, day: day, c),
                   let at = c.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: day), at > after else { continue }
             return at
@@ -88,6 +95,11 @@ public enum Schedule {
     /// "Mon Wed Fri", "Every day", "Every 2nd week · Mon", "Does not repeat".
     public static func repeatText(_ list: BeastList) -> String {
         guard list.repeats else { return "Does not repeat" }
+        if list.isMonthly {
+            if let d = list.monthDay { return d >= 32 ? "Monthly · last day" : "Monthly · the \(ordinal(d))" }
+            let w = list.monthWeek ?? 1, wd = min(max(list.monthWeekday ?? 1, 1), 7)
+            return (w >= 5 ? "Last" : ordinal(w)) + " \(dayNames[wd - 1]) of the month"
+        }
         let days = list.weekdays.sorted()
         let names = days.count == 7 ? "Every day" : days.map { dayNames[min(max($0, 1), 7) - 1] }.joined(separator: " ")
         switch min(max(list.everyWeeks, 1), Limits.maxEveryWeeks) {
@@ -97,6 +109,14 @@ public enum Schedule {
         default: return names
         }
     }
+
+    /// "1st", "2nd", "3rd", "16th", "21st".
+    public static func ordinal(_ n: Int) -> String {
+        if (11...13).contains(n % 100) { return "\(n)th" }
+        switch n % 10 { case 1: return "\(n)st"; case 2: return "\(n)nd"; case 3: return "\(n)rd"; default: return "\(n)th" }
+    }
+    public static let weekNames = ["First", "Second", "Third", "Fourth", "Last"]
+    public static let fullDayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
     /// The line under a list's name: "6 tasks · 45 min · Mon Wed Fri 07:00".
     public static func summary(_ list: BeastList, _ c: Calendar) -> String {
