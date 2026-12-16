@@ -89,7 +89,7 @@ targets:
         NSSupportsLiveActivities: true
         # 0.7
         NSMicrophoneUsageDescription: 'Beast Mode listens when you talk a new list in, and while a list runs for "Beast, done", "Beast, skip" and "Beast, one more minute".'
-        NSSpeechRecognitionUsageDescription: Beast Mode turns what you say into the tasks of a new list, and into Done, Skip and One more minute while a list runs. The words are worked out on this device.
+        NSSpeechRecognitionUsageDescription: Beast Mode turns what you say into the tasks of a new list, and into Done, Skip and One more minute while a list runs. While a list runs the words are worked out on this device only.
         NSCameraUsageDescription: Beast Mode takes a photo of a paper list to read its tasks, and a proof photo at the end of a list when you want one.
         NSAppleMusicUsageDescription: Beast Mode shows your playlists so that a list can start one of them.
         NSAppleEventsUsageDescription: Beast Mode asks the Music app for your playlists and starts the one a list is set to.
