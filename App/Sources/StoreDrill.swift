@@ -199,6 +199,27 @@ enum StoreDrill {
             check("10b no log line is lost and none replaced", logLines(a) == n1 + 2, "\(n1) → \(logLines(a))")
         } else { check("10b this device has its own log file", false) }
 
+        // 12. iCloud never says "the newest version is here": the device waits, says why, and after its limit
+        //     reads the file anyway — merged, and its own change goes into the file too.
+        let R7 = dir("shared-7")
+        let w0 = device(R7, "W0")
+        w0.save(list(71, "From the other device")); w0.saveNow()
+        let before12 = bytes(R7)
+        Store.drillBornNeverCurrent = true
+        let w = device(R7, "W")
+        check("12a it waits and says why", w.fileState == .waiting && !w.waitReason.isEmpty && w.storageNotice?.contains("Why:") == true, w.waitReason)
+        w.save(list(72, "Typed while waiting")); w.saveNow()
+        check("12b while waiting nothing is written to the shared file", bytes(R7) == before12 && ids(w.data) == [id(72)])
+        w.waitTick(blocking: true)
+        check("12c after the limit it is read anyway and merged", w.fileState == .ready && ids(w.data) == [id(71), id(72)], names(w.data).joined(separator: ", "))
+        w.saveNow()
+        check("12d then both are in the shared file", ids(onDisk(R7)) == [id(71), id(72)])
+        try? Data("not json".utf8).write(to: file(dir("shared-7b")))
+        let w2 = device(dir("shared-7b"), "W2")
+        Store.drillBornNeverCurrent = false
+        w2.save(list(73, "Mine")); w2.waitTick(blocking: true)
+        check("12e a damaged file read anyway is never written over", w2.fileState == .damaged && bytes(dir("shared-7b")) == Data("not json".utf8))
+
         // 11. The app is told when the lists changed (it plans its reminders from that) — once the main queue has had its turn.
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         check("11 didChange was called after the lists changed", calls >= 1, "\(calls) calls")

@@ -6,6 +6,21 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.11.1", date: "17 Dec 2026", groups: [
+            WhatsNewGroup(title: "Waiting for iCloud no longer lasts for ever", symbol: "icloud.fill", lines: [
+                "Fixed: a device could show Waiting for iCloud without end, and its changes never reached the other device. Before, the app waited until iCloud said the newest file had arrived, and looked again only when iCloud sent a signal or the app came to the front.",
+                "Now the app tries again by itself every 20 seconds while it waits, and asks iCloud each time to send the file.",
+                "After 20 seconds of waiting it reads the file anyway, in a way that makes iCloud fetch it. What it reads is joined with what the device holds, as always. Nothing is replaced.",
+                "The same for saving: if iCloud holds a save back for more than 20 seconds because it reports a newer copy, the app reads that copy itself, joins it and then saves. That save runs in the background and is given up after 30 seconds, so the app never freezes; the change stays on the device and is tried again.",
+                "Also after the lists were read: if iCloud later reports a newer copy and does not send it, the app reads it itself, once a minute, so changes from the other device still arrive.",
+                "The safety rules are unchanged: a file that cannot be read is never written over, and a damaged file is set aside under Safety copies.",
+                "The waiting message now says why, in plain words: iCloud has not sent the file yet, iCloud reports a newer copy that it has not sent yet, or the file could not be opened, with the reason iCloud gives.",
+                "New in that message: a button Read again. It tries at once and says how it stands.",
+                "A likely cause is fixed too: the app could go on using iCloud's first answer about the file (not here yet) instead of asking afresh each time.",
+                "While a device waits, it writes a small note into the shared Log folder, named after the device and ending in wait.txt. When the wait is over, the note says so, with the time. It holds facts about the file only (is it there, what iCloud reports, which error), never anything of your lists. It helps to find the cause if a device still waits.",
+                "The file format is unchanged (4).",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.11", date: "16 Dec 2026", groups: [
             WhatsNewGroup(title: "Music off", symbol: "speaker.slash.fill", lines: [
                 "New on the run screen: a small button Music off, beside Next song. It pauses Spotify for the rest of this Beast Mode. Before, the only way was to open Spotify, and the next Resume of the list started the music again.",

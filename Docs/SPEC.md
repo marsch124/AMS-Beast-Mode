@@ -581,3 +581,44 @@ Before: 0.10 (15). Now 0.11 (16). One thing: Music off / Music on on the run scr
 
 ### 0.11.4 Left open on purpose (not tried on a real device)
 - Music off / on against a real Spotify on iPhone and Mac; off, then the app closed and opened again mid-run; music started by hand in Spotify while it is off here (the app leaves it alone and shows no song line).
+
+## 0.11.1 (17 Dec 2026) - file format 4 (unchanged)
+
+Before: 0.11 (16). Now 0.11.1 (17). One fix: a device could show "Waiting for iCloud" without end (seen on the iPhone since 0.8, both devices on 0.11), and its changes never reached the shared file. The cause on that iPhone is not proven; what could keep a device waiting is closed, and the device now says and writes down why it waits.
+
+### 0.11.1.1 What could keep a device in `.waiting` (found by reading the code)
+- `load()` was called again only by iCloud's signals (the file presenter, the metadata query) and by the app coming to the front. With no signal, nothing looked again: `saveNow` returns before `retrySoon` while the shared file has not been read.
+- `readShared()` gave "cannot be read" whenever the download status was not "current" (`sharedIsLocal`), and trusted `startDownloadingUbiquitousItem` alone to change that.
+- iCloud's facts were asked of the one address kept for the app's whole life (`dataURL`); a kept address can go on giving its first answers. All such questions now go through a new address each time (`freshURL`).
+- A failed read inside the coordinator (`Data(contentsOf:)` throwing) was swallowed without its reason.
+
+### 0.11.1.2 Never wait forever (`lookAfterTheWait`, `waitTick`, `readAnyway`, `tookAnyway`, `took`)
+- After every `load()`: while the shared file is not read and the state is `.waiting` or `.looking`, a ticker runs every `waitLimit` (20 s): it asks iCloud again to send the file (`startDownloadingUbiquitousItem`, never an eviction) and calls `load()`. It stops as soon as the file is read or known absent. (`.looking` only gets the repeated `load()`; "there is no file" is still never decided by a timer on an empty device.)
+- Still `.waiting` after 20 s: the file is read anyway - a coordinated read (`NSFileCoordinator.coordinate(with:queue:)`, reading intent, without the "status is current" guard), which makes iCloud fetch a file that is not on the device. It runs away from the main thread, one at a time, and is given up after 45 s ("iCloud did not hand the file over within 45 seconds"); the next tick starts a new one.
+- What it reads goes the same way as every read: decoded → merged with what the device holds (`AppData.merged`, never a replace), state `.ready`, a save scheduled; not decodable → parked under Safety copies, state `.damaged`, never written over; empty or an error → still waiting, with that reason.
+- Saving: `saveNow` still holds a save back while iCloud reports a newer version that is not here. New: held back for 20 s → the same read-anyway; within 30 s after such a read the write goes ahead. The write itself is unchanged: coordinated, `.forMerging`, merging with what is on disk inside the coordination, never over bytes it could not read.
+- Screen tests (`-uiTesting`) run no ticker.
+
+### 0.11.1.3 Saying why (`waitReason`, `readAgain`)
+- The waiting message ends with " Why: <reason>. The app tries again every 20 seconds." Reasons: "iCloud has not sent the file to this device yet" (not on the device; a stand-in or iCloud's list says it exists), "iCloud has not sent the file yet" (there, status not downloaded), "iCloud reports a newer copy that it has not sent yet" (status "downloaded", not "current"), each with " (the download failed: <iCloud's words>)" when iCloud reports an error; "the file could not be opened: <error>" (the coordinator's or the read's error); "iCloud did not hand the file over within 45 seconds"; "iCloud handed over an empty file".
+- A button "Read again" in that message (id `readAgain`, only in `.waiting`): one `load()` now and, if still waiting, the read-anyway at once. A short line confirms ("Asked iCloud for the file again." / "Read. Your lists are joined.").
+
+### 0.11.1.4 The wait note (`writeWaitNote`)
+- While a device waits it writes "<device name> wait.txt" into the shared `Data/Log` folder, anew at each try (at most every 20 s), so it can be read from another device if iCloud uploads at all. It is left there after the wait ends (the last state before it ended).
+- Lines: time, device, app version and build, state and since when, the reason shown, in iCloud, file exists, its size and date, stand-in exists, downloading status, is downloading, downloading error (domain, code, words), is uploaded, unresolved conflicts, error opening the file, read-anyway under way, iCloud's list known / holds the file, number of lists and runs on the device, changes waiting to be shared. Nothing of the lists' content.
+
+### 0.11.1.5 Tests
+- Store drill (`-storeDrill:<file>`, debug build), new block 12 with a device for which "newest version is here" never comes true (`drillNeverCurrent`): 12a it waits and says why; 12b nothing is written to the shared file while waiting; 12c after the limit the file is read anyway and merged with what was typed meanwhile; 12d then both are in the shared file; 12e a damaged file read anyway is never written over. All 43 checks pass.
+
+### 0.11.1.6 Left open on purpose
+- The real cause on the owner's iPhone is not known; nothing here ran against a real iCloud. The wait note and the reason in the message are there to tell it.
+- If iCloud on a device neither downloads nor uploads at all, the app cannot repair that: the message then keeps its reason, and the wait note does not arrive on the other device (which is itself the finding).
+
+### 0.11.1.7 After the review (same version)
+- Read before, not current now: `load()` no longer stops silently at "status not current" once the file was read. It notes since when (`staleSince`; the fast path of `load()` is skipped while not current), and after 20 s reads anyway - on an iCloud signal at most every 20 s, by the ticker every 60 s - so another device's changes still arrive. Cleared by a normal read or when the status is current again.
+- The ticker: at least 1 s between tries (a limit of 0 never spins). Waiting: every 20 s for the first 15 tries, then every 60 s. Looking: 3 tries at 20 s, then every 60 s. Read before but not current: first after 20 s, then every 60 s. It stops in `startWithoutWaiting` and `keepThisDevice` too. A held-back save asks for a read-anyway at most once a minute.
+- The write after a read-anyway, while the status is still not current (`shareAnyway`, `sharedAnyway`): asynchronous (`coordinate(with:queue:)`, writing intent, `.forMerging`), away from the main thread, one at a time, given up after 30 s - then the change stays held on the device and is tried again, and the save line says "iCloud did not take the change within 30 seconds; it stays on this device and is tried again." (cleared by the next save that works); the app never blocks. Same rules as `saveNow`: merged with what is on disk, bytes that cannot be decoded are parked first (inside the write, before anything is written over them; if they cannot be parked, nothing is written), a file that cannot be read is not written, a newer format is not written. A change made on the device while the write was out is saved in a next round. When the status IS current, saving is unchanged (the ordinary write).
+- An empty file handed over by the read-anyway is treated as "no file", exactly as in the ordinary read (`foundAbsent`).
+- Read again says how it stands: "Read. Your lists are joined." / "The shared file was read, but it is damaged. See the message at the top." / "iCloud lists no file right now. Still looking." / "Asked iCloud for the file again. This can take a minute."
+- The wait note is named "<device name> <short device id> wait.txt", its facts are gathered on the main thread and written away from it, and when the wait is over it is written once more, starting "the wait is over - ready at <time>".
+- The store drill covers the blocking variants only (a plain folder): the asynchronous read, the asynchronous write and their time limits cannot be drilled there.

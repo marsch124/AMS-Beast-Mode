@@ -4,7 +4,7 @@ import BeastCore
 // What the store has to tell, on top of any screen: a banner at the top when saving needs saying (an older app
 // version, a save that failed, waiting for iCloud) and the one short message — the toast — at the bottom.
 // Identifiers: "banner.needsUpdate", "banner.saveProblem", "banner.storage" (its two buttons: "banner.startHere",
-// "banner.keepThisDevice"), "toast", "toast.undo".
+// "banner.keepThisDevice", "readAgain"), "toast", "toast.undo".
 
 extension View {
     /// `accent` colours the signs and buttons; `surface` is the card behind the words.
@@ -39,6 +39,9 @@ private struct StoreBanners: ViewModifier {
                             if store.fileState == .looking {
                                 Button("There are no lists from before — start here") { store.startWithoutWaiting() }
                                     .accessibilityIdentifier("banner.startHere")
+                            }
+                            if store.fileState == .waiting {
+                                Button("Read again") { store.readAgain() }.accessibilityIdentifier("readAgain")
                             }
                             if store.fileState == .damaged {
                                 Button("Go on with what this device holds") { store.keepThisDevice() }

@@ -78,6 +78,15 @@ final class Store: ObservableObject {
     /// Changes that are on this device but not yet in the shared file.
     @Published private(set) var waitingToShare = false
     private var startedLooking = Date()
+    /// 0.11.1: why the shared file cannot be read right now, in plain words (shown with the waiting message).
+    @Published private(set) var waitReason = ""
+    private var waitWhy = ""
+    /// How long a wait may last before the file is read anyway, and how often it is tried again (seconds).
+    var waitLimit: TimeInterval = 20
+    /// The store drill only: iCloud's "newest version is here" never comes true.
+    var drillNeverCurrent = false
+    /// Set before making a drill device: it is born with `drillNeverCurrent` and no waiting time.
+    static var drillBornNeverCurrent = false
 
     static let containerID = "iCloud.com.schabbauer.AMSBeastMode"
     static let fileName = "beastmode.json"
@@ -92,6 +101,7 @@ final class Store: ObservableObject {
         let d = drillDefaults ?? (isTestRun ? (UserDefaults(suiteName: Store.testSuite) ?? .standard) : .standard)
         if isTestRun { d.removePersistentDomain(forName: Store.testSuite) }
         defaults = d
+        if Store.drillBornNeverCurrent, drillDefaults != nil { drillNeverCurrent = true; waitLimit = 0 }
         home = root ?? Store.defaultRoot(freshForTests: isTestRun)
         let fm = FileManager.default
         try? fm.createDirectory(at: home, withIntermediateDirectories: true)
@@ -178,10 +188,16 @@ final class Store: ObservableObject {
     /// What a look at the shared file can find.
     private enum Found { case read(AppData), damaged(Data), unreadable, absent }
 
+    /// 0.11.1: iCloud's facts about the shared file are always asked through a NEW address. An address that is
+    /// kept (as `dataURL` is, for the whole life of the app) can go on giving the answers it got the first time —
+    /// "not downloaded" for ever — which is one way a device could wait without end.
+    private var freshURL: URL { URL(fileURLWithPath: dataURL.path) }
+
     /// True when the shared file is on this device in its newest version (or we are not in iCloud at all).
     private var sharedIsLocal: Bool {
+        if drillNeverCurrent { return false }
         guard inCloud else { return true }
-        guard let v = try? dataURL.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]), let status = v.ubiquitousItemDownloadingStatus else { return true }
+        guard let v = try? freshURL.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]), let status = v.ubiquitousItemDownloadingStatus else { return true }
         return status == .current
     }
 
@@ -192,20 +208,355 @@ final class Store: ObservableObject {
         let here = fm.fileExists(atPath: dataURL.path)
         if !here {
             // Not on this device. In iCloud (a stand-in file, or iCloud's own list says so)? Then: wait.
-            return (inCloud && (fm.fileExists(atPath: standIn.path) || watcher?.cloudHasFile == true)) ? .unreadable : .absent
+            guard inCloud && (fm.fileExists(atPath: standIn.path) || watcher?.cloudHasFile == true) else { return .absent }
+            waitWhy = "iCloud has not sent the file to this device yet" + downloadTrouble()
+            return .unreadable
         }
-        // There, but iCloud still has to fetch the content: come back when it has (the watcher calls load again).
-        guard sharedIsLocal else { return .unreadable }
+        // There, but iCloud still has to fetch the content: come back when it has (the watcher calls load again,
+        // and since 0.11.1 the wait itself tries again every 20 seconds and then reads it anyway).
+        guard sharedIsLocal else {
+            let status = (try? freshURL.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?.ubiquitousItemDownloadingStatus
+            waitWhy = (status == .downloaded ? "iCloud reports a newer copy that it has not sent yet" : "iCloud has not sent the file yet") + downloadTrouble()
+            return .unreadable
+        }
         var found = Found.unreadable
         var seen: String?
         var err: NSError?
+        var readError: String?
         coordinator.coordinate(readingItemAt: dataURL, options: [.withoutChanges], error: &err) { url in
-            guard let raw = try? Data(contentsOf: url) else { return }
+            let raw: Data
+            do { raw = try Data(contentsOf: url) } catch { readError = error.localizedDescription; return }
             if raw.isEmpty { found = .absent; return }
             if let d = try? JSONDecoder.app.decode(AppData.self, from: raw) { found = .read(d); seen = Store.signature(url) } else { found = .damaged(raw) }
         }
+        lastOpenError = err?.localizedDescription ?? readError
+        if let e = lastOpenError { waitWhy = "the file could not be opened: \(e)" }
         if err == nil, case .read = found { lastSeen = seen }
         return err == nil ? found : .unreadable
+    }
+
+    /// " (the download failed: …)" when iCloud itself reports why, else nothing.
+    private func downloadTrouble() -> String {
+        guard let e = (try? freshURL.resourceValues(forKeys: [.ubiquitousItemDownloadingErrorKey]))?.ubiquitousItemDownloadingError else { return "" }
+        return " (the download failed: \(e.localizedDescription))"
+    }
+    /// The last error from opening the shared file (the coordinator's, or the read's); nil when it opened.
+    private var lastOpenError: String?
+
+    // MARK: Never wait forever (0.11.1)
+
+    private var waitingSince: Date?
+    /// The file was read before, but iCloud has reported "a newer version is not here" since then.
+    private var staleSince: Date?
+    private var waitWork: Task<Void, Never>?
+    private var ticks = 0
+
+    /// Is there something to look after? Not read yet (waiting / looking), or read but not current any more.
+    private var needsLooking: Bool {
+        sharedLoaded ? staleSince != nil : (fileState == .waiting || fileState == .looking)
+    }
+
+    /// Called after every look at the shared file. While the file is not read yet — or is read but iCloud
+    /// reports a newer version it does not send — the wait is looked after here: iCloud is asked again to send
+    /// it and the read is tried again, and after 20 seconds it is read anyway (below). Nobody else is sure to
+    /// call `load` again — iCloud's signals can stay away. Every 20 seconds while waiting; every 60 seconds
+    /// once it has gone on for a while, when only looking, and when the file was read before.
+    private func lookAfterTheWait() {
+        if sharedLoaded, staleSince != nil, sharedIsLocal { staleSince = nil }
+        guard needsLooking else {
+            waitWork?.cancel(); waitWork = nil; waitingSince = nil; ticks = 0
+            if waitNoteWritten { writeWaitNote(ended: true) }
+            return
+        }
+        if !sharedLoaded { if fileState != .waiting { waitingSince = nil } else if waitingSince == nil { waitingSince = Date() } }
+        guard waitWork == nil, !isTestRun else { return }
+        waitWork = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let pause = self?.nextPause() else { return }
+                try? await Task.sleep(nanoseconds: UInt64(pause * 1_000_000_000))
+                guard let self, !Task.isCancelled else { return }
+                self.waitTick()
+            }
+        }
+    }
+
+    /// Seconds to the next try: never under one (a limit of 0, as in the drill, must not spin).
+    private func nextPause() -> TimeInterval {
+        let quick = !sharedLoaded && (fileState == .waiting ? ticks < 15 : ticks < 3) || (sharedLoaded && ticks == 0)
+        return max(quick ? waitLimit : max(waitLimit, 60), 1)
+    }
+
+    /// One try. `blocking` is for the store drill (it cannot wait for an answer on another queue).
+    func waitTick(blocking: Bool = false) {
+        guard needsLooking else { lookAfterTheWait(); return }
+        ticks += 1
+        if inCloud { try? FileManager.default.startDownloadingUbiquitousItem(at: dataURL) }
+        load()
+        guard needsLooking else { return }
+        if sharedLoaded {
+            // Read before, not current for a while: read anyway, so another device's changes still arrive.
+            if Date().timeIntervalSince(staleSince ?? Date()) >= waitLimit { readAnyway(blocking: blocking) }
+            return
+        }
+        guard fileState == .waiting else { return }
+        if Date().timeIntervalSince(waitingSince ?? Date()) >= waitLimit { readAnyway(blocking: blocking) }
+        writeWaitNote()
+    }
+
+    /// The "Read again" button of the waiting message: one try now, the read-anyway at once — and one line
+    /// that says how it stands.
+    func readAgain() {
+        if !sharedLoaded, fileState == .waiting {
+            if inCloud { try? FileManager.default.startDownloadingUbiquitousItem(at: dataURL) }
+            load()
+        }
+        switch fileState {
+        case .ready: say("Read. Your lists are joined.")
+        case .damaged: say("The shared file was read, but it is damaged. See the message at the top.")
+        case .looking: say("iCloud lists no file right now. Still looking.")
+        case .waiting:
+            readAnyway(blocking: false)
+            writeWaitNote()
+            say("Asked iCloud for the file again. This can take a minute.")
+        }
+    }
+
+    private var forcing: NSFileCoordinator?
+    private var forcedReadAt: Date?
+    private var anywayAt = Date.distantPast
+    private let forceQueue = OperationQueue()
+    /// iCloud's "the newest version is here" has not come true for too long: the file is read anyway, through a
+    /// file coordinator — which makes iCloud fetch a file that is not on the device — away from the main thread,
+    /// and given up after 45 seconds (the next try starts a new one). What is read is MERGED with what this device
+    /// holds, as every read is. Nothing is written here. `gap`: not more often than this (seconds).
+    private func readAnyway(blocking: Bool, gap: TimeInterval = 0) {
+        guard forcing == nil, Date().timeIntervalSince(anywayAt) >= gap else { return }
+        anywayAt = Date()
+        let url = dataURL
+        if blocking {
+            var err: NSError?; var raw: Data?; var why: String?; var sig: String?
+            NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: [.withoutChanges], error: &err) { u in
+                do { raw = try Data(contentsOf: u); sig = Store.signature(u) } catch { why = error.localizedDescription }
+            }
+            tookAnyway(raw, error: err?.localizedDescription ?? why, signature: sig)
+            return
+        }
+        let c = NSFileCoordinator(filePresenter: nil)
+        forcing = c
+        let intent = NSFileAccessIntent.readingIntent(with: url, options: [.withoutChanges])
+        c.coordinate(with: [intent], queue: forceQueue) { err in
+            var raw: Data?
+            var why = err?.localizedDescription
+            var sig: String?
+            if err == nil { do { raw = try Data(contentsOf: intent.url); sig = Store.signature(intent.url) } catch { why = error.localizedDescription } }
+            let got = raw, said = why, mark = sig
+            Task { @MainActor [weak self] in
+                guard let self, self.forcing === c else { return }   // given up meanwhile: a newer try is on
+                self.forcing = nil
+                self.tookAnyway(got, error: said, signature: mark)
+            }
+        }
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 45_000_000_000)
+            guard let self, self.forcing === c else { return }
+            self.forcing = nil
+            c.cancel()
+            self.lastOpenError = "iCloud did not hand the file over within 45 seconds"
+            if !self.sharedLoaded { self.set(\.waitReason, "iCloud did not hand the file over within 45 seconds") }
+            self.writeWaitNote()
+        }
+    }
+
+    private func tookAnyway(_ raw: Data?, error: String?, signature: String?) {
+        guard let raw, error == nil else {
+            lastOpenError = error ?? "no answer"
+            if !sharedLoaded { set(\.waitReason, "the file could not be opened: \(error ?? "no answer")") }
+            writeWaitNote()
+            return
+        }
+        lastOpenError = nil
+        if raw.isEmpty {
+            // An empty file is no file — exactly as for the ordinary read.
+            foundAbsent()
+        } else if let shared = try? JSONDecoder.app.decode(AppData.self, from: raw) {
+            lastSeen = signature
+            forcedReadAt = Date()
+            took(shared)
+        } else {
+            // Never written over blind: parked, and a person decides (as for any damaged file).
+            park(raw)
+            if !sharedLoaded { set(\.fileState, .damaged) }
+        }
+        mergeConflictCopies()
+        tidy()
+        refreshCopies()
+        refreshCloudState()
+        lookAfterTheWait()
+    }
+
+    /// The shared file was read: merge, never a blind replace — anything this device changed that is not saved yet stays.
+    private func took(_ shared: AppData) {
+        let merged = AppData.merged(data, shared)
+        let changed = merged != data
+        if changed { data = merged }
+        if changed || lastSynced.map({ Date().timeIntervalSince($0) > 60 }) ?? true { lastSynced = Date() }
+        let first = !sharedLoaded
+        sharedLoaded = true
+        set(\.fileState, .ready)
+        set(\.waitReason, "")
+        if first || waitingToShare { scheduleSave() }
+    }
+
+    /// There is no shared file (or an empty one).
+    private func foundAbsent() {
+        if sharedLoaded { return }
+        if !inCloud || isTestRun {
+            sharedLoaded = true; set(\.fileState, .ready)
+        } else if data.holdsNothing {
+            // A device with nothing on it: "there is no file" is never decided by a timer or by iCloud's first
+            // (often empty) answer. It stays "looking" until the file shows up — or the person says there is none.
+            set(\.fileState, .looking)
+        } else if watcher?.cloudListIsKnown == true || Date().timeIntervalSince(startedLooking) > 45 {
+            // This device HOLDS records and iCloud lists no file: writing them cannot destroy anything.
+            sharedLoaded = true; set(\.fileState, .ready)
+            scheduleSave()
+        } else {
+            set(\.fileState, .looking)
+        }
+    }
+
+    /// For finding out why a device waits: one small text file in the shared Log folder,
+    /// "<device> <its short id> wait.txt", written anew at each try (at most every 20 seconds) and once more when
+    /// the wait is over ("ready at …"). Facts about the file only — nothing of the lists. The facts are gathered
+    /// here; the writing happens away from the main thread.
+    private var waitNoteAt = Date.distantPast
+    private var waitNoteWritten = false
+    private let noteQueue = DispatchQueue(label: "beast.store.waitnote")
+    private func writeWaitNote(ended: Bool = false) {
+        guard !isTestRun, ended || Date().timeIntervalSince(waitNoteAt) >= min(waitLimit, 20) else { return }
+        waitNoteAt = Date()
+        waitNoteWritten = !ended
+        let fm = FileManager.default
+        let keys: Set<URLResourceKey> = [.ubiquitousItemDownloadingStatusKey, .ubiquitousItemIsDownloadingKey, .ubiquitousItemDownloadingErrorKey,
+                                         .ubiquitousItemIsUploadedKey, .ubiquitousItemHasUnresolvedConflictsKey]
+        let v = try? freshURL.resourceValues(forKeys: keys)
+        let standIn = dataURL.deletingLastPathComponent().appendingPathComponent("." + dataURL.lastPathComponent + ".icloud")
+        let f = ISO8601DateFormatter()
+        let info = Bundle.main.infoDictionary
+        let version = "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
+        func yesNo(_ b: Bool?) -> String { b.map { $0 ? "yes" : "no" } ?? "not told" }
+        let lines = [
+            ended ? "AMS Beast Mode: the wait is over — ready at \(f.string(from: Date()))" : "AMS Beast Mode: this device is waiting for the shared file",
+            "time: \(f.string(from: Date()))",
+            "device: \(deviceName) (\(deviceID))",
+            "app version: \(version)",
+            "state: \(fileState), read before: \(yesNo(sharedLoaded)), waiting since: \((waitingSince ?? staleSince).map { f.string(from: $0) } ?? "-"), tries: \(ticks)",
+            "reason shown: \(waitReason.isEmpty ? waitWhy : waitReason)",
+            "in iCloud: \(yesNo(inCloud))",
+            "file exists: \(yesNo(fm.fileExists(atPath: dataURL.path)))",
+            "file size and date: \(Store.signature(dataURL) ?? "-")",
+            "stand-in exists: \(yesNo(fm.fileExists(atPath: standIn.path)))",
+            "downloading status: \(v?.ubiquitousItemDownloadingStatus?.rawValue ?? "not told")",
+            "is downloading: \(yesNo(v?.ubiquitousItemIsDownloading))",
+            "downloading error: \(v?.ubiquitousItemDownloadingError.map { "\($0.domain) \($0.code) \($0.localizedDescription)" } ?? "none")",
+            "is uploaded: \(yesNo(v?.ubiquitousItemIsUploaded))",
+            "unresolved conflicts: \(yesNo(v?.ubiquitousItemHasUnresolvedConflicts))",
+            "error opening the file: \(lastOpenError ?? "none")",
+            "read-anyway under way: \(yesNo(forcing != nil)), last read-anyway that worked: \(forcedReadAt.map { f.string(from: $0) } ?? "never")",
+            "iCloud's list is known: \(yesNo(watcher?.cloudListIsKnown)), holds the file: \(yesNo(watcher?.cloudHasFile))",
+            "lists on this device: \(data.lists.count) (on the front page: \(data.liveLists.count)), runs: \(data.runs.count)",
+            "changes waiting to be shared: \(yesNo(waitingToShare))",
+        ]
+        let name = deviceName.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+        let url = logURL.appendingPathComponent("\(name) \(deviceID) wait.txt")
+        let text = lines.joined(separator: "\n") + "\n"
+        noteQueue.async { try? text.write(to: url, atomically: true, encoding: .utf8) }
+    }
+
+    // MARK: Sharing after a read-anyway (0.11.1) — never on the main thread
+
+    private var sharing: NSFileCoordinator?
+    /// What an off-the-main-thread write found and did.
+    private struct Shared { var merged: AppData?; var damaged: Data?; var blocked = false; var held = false; var problem: String?; var signature: String? }
+
+    /// The write that follows a read-anyway, while iCloud still reports "a newer version is not here". A merging
+    /// write makes iCloud fetch that version first, which can take long — so it runs away from the main thread,
+    /// one at a time, and is given up after 30 seconds (the change stays on this device and is tried again).
+    /// The same rules as `saveNow`: merged with what is on disk, never over bytes that cannot be read, never over
+    /// a newer format.
+    private func shareAnyway() {
+        guard sharing == nil else { waitingToShare = true; return }
+        waitingToShare = true
+        let mine = data
+        let copies = copiesURL
+        let c = NSFileCoordinator(filePresenter: watcher)
+        sharing = c
+        let intent = NSFileAccessIntent.writingIntent(with: dataURL, options: .forMerging)
+        c.coordinate(with: [intent], queue: forceQueue) { err in
+            var r = Shared()
+            if let err { r.problem = err.localizedDescription } else {
+                let url = intent.url
+                var toWrite = mine
+                var go = true
+                if FileManager.default.fileExists(atPath: url.path) {
+                    if let raw = try? Data(contentsOf: url) {
+                        if let onDisk = try? JSONDecoder.app.decode(AppData.self, from: raw) { toWrite = AppData.merged(onDisk, toWrite) }
+                        else if !raw.isEmpty {
+                            // Damaged since the last good read: its bytes are parked HERE, before anything is
+                            // written over them (as the ordinary save does). Cannot be parked: not written over.
+                            let name = "Could not be read " + SHA256.hash(data: raw).map { String(format: "%02x", $0) }.joined().prefix(8) + ".json"
+                            let park = copies.appendingPathComponent(name)
+                            if !FileManager.default.fileExists(atPath: park.path) {
+                                do { try raw.write(to: park, options: .atomic) } catch { r.problem = "The damaged file could not be set aside: \(error.localizedDescription)"; go = false }
+                            }
+                            r.damaged = raw
+                        }
+                    } else { r.blocked = true; go = false }   // there, but not readable now
+                }
+                if go, toWrite.format > AppData.currentFormat { r.held = true; r.merged = toWrite; go = false }
+                if go {
+                    do {
+                        try JSONEncoder.app.encode(toWrite).write(to: url, options: [.atomic, .completeFileProtectionUnlessOpen])
+                        r.merged = toWrite; r.signature = Store.signature(url)
+                    } catch { r.problem = error.localizedDescription }
+                }
+            }
+            let result = r
+            Task { @MainActor [weak self] in
+                guard let self, self.sharing === c else { return }   // given up meanwhile
+                self.sharing = nil
+                self.sharedAnyway(result, mine: mine)
+            }
+        }
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 30_000_000_000)
+            guard let self, self.sharing === c else { return }
+            self.sharing = nil
+            c.cancel()
+            self.waitingToShare = true   // kept on this device; tried again
+            self.noteSave("iCloud did not take the change within 30 seconds; it stays on this device and is tried again.")
+            self.retrySoon()
+            self.refreshCloudState()
+        }
+    }
+
+    private func sharedAnyway(_ r: Shared, mine: AppData) {
+        if r.damaged != nil { refreshCopies() }   // parked inside the write, before it wrote: show it under Safety copies
+        if r.blocked { waitingToShare = true; retrySoon(); refreshCloudState(); return }
+        if r.held, let merged = r.merged { data = AppData.merged(data, merged); refreshCloudState(); return }
+        if let problem = r.problem { waitingToShare = true; retrySoon(); noteSave(problem); refreshCloudState(); return }
+        if let merged = r.merged {
+            lastSeen = r.signature
+            let changedMeanwhile = data != mine
+            let joined = AppData.merged(data, merged)
+            if joined != data { data = joined }
+            writeLocal(); setAsideOfflineFile()
+            // Changed here while the write was out: that change still has to go.
+            if changedMeanwhile { waitingToShare = true; scheduleSave() } else { set(\.waitingToShare, false) }
+        }
+        noteSave(nil)
+        dailySafetyCopy()
+        refreshCloudState()
     }
 
     /// iCloud's signals come in bursts (upload progress, then "uploaded", each twice): one look for the whole burst.
@@ -235,49 +586,36 @@ final class Store: ObservableObject {
     func load() {
         // Nothing new since the last read or write here (e.g. iCloud reporting on our own upload): no re-read,
         // no redraw. Conflict copies are still looked at.
-        if sharedLoaded, fileState == .ready, !waitingToShare, let seen = lastSeen, Store.signature(dataURL) == seen,
+        if sharedLoaded, fileState == .ready, !waitingToShare, staleSince == nil, sharedIsLocal, let seen = lastSeen, Store.signature(dataURL) == seen,
            NSFileVersion.unresolvedConflictVersionsOfItem(at: dataURL)?.isEmpty ?? true {
             refreshCloudState()
             return
         }
         switch readShared() {
         case .read(let shared):
-            // Merge, never a blind replace: anything this device changed that is not saved yet stays.
-            let merged = AppData.merged(data, shared)
-            let changed = merged != data
-            if changed { data = merged }
-            if changed || lastSynced.map({ Date().timeIntervalSince($0) > 60 }) ?? true { lastSynced = Date() }
-            let first = !sharedLoaded
-            sharedLoaded = true
-            set(\.fileState, .ready)
-            if first || waitingToShare { scheduleSave() }
+            staleSince = nil
+            took(shared)
         case .damaged(let raw):
             // Never written over blind: its bytes are parked (once per content), and a person decides.
             park(raw)
             if !sharedLoaded { set(\.fileState, .damaged) }
         case .unreadable:
-            if !sharedLoaded { set(\.fileState, .waiting) }
-        case .absent:
-            if sharedLoaded { break }
-            if !inCloud || isTestRun {
-                sharedLoaded = true; set(\.fileState, .ready)
-            } else if data.holdsNothing {
-                // A device with nothing on it: "there is no file" is never decided by a timer or by iCloud's first
-                // (often empty) answer. It stays "looking" until the file shows up — or the person says there is none.
-                set(\.fileState, .looking)
-            } else if watcher?.cloudListIsKnown == true || Date().timeIntervalSince(startedLooking) > 45 {
-                // This device HOLDS records and iCloud lists no file: writing them cannot destroy anything.
-                sharedLoaded = true; set(\.fileState, .ready)
-                scheduleSave()
-            } else {
-                set(\.fileState, .looking)
+            if !sharedLoaded { set(\.fileState, .waiting); set(\.waitReason, waitWhy) }
+            else {
+                // Read before, but not current now. If that lasts, the file is read anyway (at most every 20 s
+                // from here; the ticker goes on every 60 s), so another device's changes still arrive.
+                if staleSince == nil { staleSince = Date() }
+                if Date().timeIntervalSince(staleSince ?? Date()) >= waitLimit, !isTestRun, !drillNeverCurrent { readAnyway(blocking: false, gap: 20) }
             }
+        case .absent:
+            foundAbsent()
         }
         mergeConflictCopies()
         set(\.syncPlace, inCloud ? "iCloud" : "This device")
         tidy()
         refreshCopies()
         refreshCloudState()
+        lookAfterTheWait()
     }
 
     /// The person says there is nothing from before (only offered after iCloud has had its time to answer).
@@ -285,6 +623,7 @@ final class Store: ObservableObject {
         guard fileState == .looking else { return }
         sharedLoaded = true
         fileState = .ready
+        lookAfterTheWait()   // the looking is over: its ticker stops
     }
 
     /// The shared file is damaged and the person chose to go on with what this device holds.
@@ -292,6 +631,7 @@ final class Store: ObservableObject {
         guard fileState == .damaged else { return }
         sharedLoaded = true
         fileState = .ready
+        lookAfterTheWait()
         saveNow()
     }
 
@@ -311,7 +651,9 @@ final class Store: ObservableObject {
     var storageNotice: String? {
         switch fileState {
         case .looking: return "Looking for your lists in iCloud …"
-        case .waiting: return "Waiting for iCloud: your lists are there but have not reached this device yet. What you change is kept here and joins them as soon as they can be read."
+        case .waiting:
+            return "Waiting for iCloud: your lists are there but have not reached this device yet. What you change is kept here and joins them as soon as they can be read."
+                + (waitReason.isEmpty ? "" : " Why: \(waitReason). The app tries again every 20 seconds.")
         case .damaged: return "The shared file could not be read. It is kept untouched under Settings › Safety copies. What you change is kept on this device until you have put a copy back."
         case .ready:
             if !inCloud && !isTestRun { return "Kept on this device only: iCloud Drive is not on for the app." }
@@ -328,7 +670,7 @@ final class Store: ObservableObject {
         guard inCloud else { set(\.cloudState, "Not in iCloud — turn on iCloud Drive for the app on every device"); return }
         let keys: Set<URLResourceKey> = [.ubiquitousItemDownloadingStatusKey, .ubiquitousItemIsDownloadingKey, .ubiquitousItemIsUploadingKey,
                                          .ubiquitousItemIsUploadedKey, .ubiquitousItemDownloadingErrorKey, .ubiquitousItemUploadingErrorKey]
-        set(\.cloudState, Store.cloudWords(try? dataURL.resourceValues(forKeys: keys)))
+        set(\.cloudState, Store.cloudWords(try? freshURL.resourceValues(forKeys: keys)))
     }
     private static func cloudWords(_ v: URLResourceValues?) -> String {
         guard let v else { return "No shared file yet" }
@@ -342,7 +684,7 @@ final class Store: ObservableObject {
     }
 
     private var hasNewestVersion: Bool {
-        guard inCloud, let v = try? dataURL.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey, .ubiquitousItemIsDownloadingKey]) else { return true }
+        guard inCloud, let v = try? freshURL.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey, .ubiquitousItemIsDownloadingKey]) else { return true }
         return v.ubiquitousItemIsDownloading != true && (v.ubiquitousItemDownloadingStatus ?? .current) == .current
     }
 
@@ -408,10 +750,19 @@ final class Store: ObservableObject {
         // A file that holds nothing is never written: it could only ever replace something.
         guard !data.holdsNothing else { refreshCloudState(); return }
         // iCloud has a newer version that is not on this device yet: fetch it first, write afterwards.
-        guard sharedIsLocal else {
+        // 0.11.1: not forever. When that has lasted 20 seconds, the file is read anyway (which makes iCloud fetch
+        // it) and merged; right after such a read the write goes ahead — it merges with what is on disk in any case.
+        let justRead = forcedReadAt.map { Date().timeIntervalSince($0) < 30 } ?? false
+        guard sharedIsLocal || justRead else {
             try? FileManager.default.startDownloadingUbiquitousItem(at: dataURL)
+            if heldBackSince == nil { heldBackSince = Date() }
+            // (Not more often than once a minute: the held save comes round every 20 seconds.)
+            if Date().timeIntervalSince(heldBackSince ?? Date()) >= waitLimit, !isTestRun, !drillNeverCurrent { readAnyway(blocking: false, gap: 60) }
             waitingToShare = true; retrySoon(); refreshCloudState(); return
         }
+        heldBackSince = nil
+        // Still "not current", but just read anyway: this write may have to wait for iCloud — never on the main thread.
+        if !sharedIsLocal, !drillNeverCurrent { shareAnyway(); return }
         var toWrite = data
         var err: NSError?
         var problem: String?
@@ -462,6 +813,8 @@ final class Store: ObservableObject {
         try? FileManager.default.moveItem(at: offline, to: copiesURL.appendingPathComponent("Saved without iCloud " + Store.stamp() + ".json"))
     }
 
+    /// Since when a save has been held back because iCloud reports a newer version it does not send.
+    private var heldBackSince: Date?
     private var retryWork: Task<Void, Never>?
     private func retrySoon() {
         retryWork?.cancel()
