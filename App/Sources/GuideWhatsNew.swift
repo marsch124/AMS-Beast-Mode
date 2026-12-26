@@ -6,6 +6,18 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.11.2", date: "26 Dec 2026", groups: [
+            WhatsNewGroup(title: "Reminders you can rely on", symbol: "bell.fill", lines: [
+                "Fixed: a reminder that is still wanted is never taken away first any more. Before, the app took all planned reminders away and set them again, so closing it at that moment could lose some. Now each one is replaced in its place.",
+                "Fixed: planning reminders no longer holds up the screen when the system is slow to answer. Before, the app could stand still for a moment. Now it happens in the background, one change after the other.",
+                "Fixed: after you allow reminders in Settings, your lists' reminders are planned at once. Before, on the Mac they were planned only at the next change or the next time you came back to the app.",
+                "Fixed: a reminder tapped while a page was open did nothing. Now Settings, the log, the guide and other pages without typing close by themselves and its list opens. A list you are editing, a new list, your shouts and a note to PARAGON stay open: the page says that the reminder waits, and it goes on when you close the page. Nothing you were typing is lost.",
+                "Fixed: a tap on Time is up for a Beast Mode that has ended now says so. Before, nothing happened.",
+                "Fixed: a start reminder, or Time is up, tapped while a page is open does the same. A start that has waited more than 10 minutes is dropped, and the app says so. Before, the clock could run unseen under the page.",
+                "New: if a reminder could not be planned, the app says so and why. Before, it said nothing.",
+                "Your lists and the file format (4) are unchanged.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.11.1", date: "17 Dec 2026", groups: [
             WhatsNewGroup(title: "Waiting for iCloud no longer lasts for ever", symbol: "icloud.fill", lines: [
                 "Fixed: a device could show Waiting for iCloud without end, and its changes never reached the other device. Before, the app waited until iCloud said the newest file had arrived, and looked again only when iCloud sent a signal or the app came to the front.",

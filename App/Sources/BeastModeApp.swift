@@ -69,6 +69,8 @@ extension Notification.Name {
     static let beastShowSettings = Notification.Name("beastShowSettings")
     static let beastShowGuide = Notification.Name("beastShowGuide")
     static let showKeys = Notification.Name("showKeys")
+    /// A tapped reminder goes on: pages where nothing is typed close.
+    static let beastClosePages = Notification.Name("beastClosePages")
 }
 
 /// The wild splash first, then the lists; the running clock and the summary lie on top when there is one.
@@ -101,8 +103,11 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .beastStartList)) { note in
             // "Tap to start": the list starts at once (unless another one is running — then that one shows).
             guard let id = note.object as? UUID else { return }
-            if let list = store.lists.first(where: { $0.id == id }) { runs.finished = nil; runs.start(list) }
-            else { store.say(store.whyNotThere(id)) }   // 0.8: a reminder of a list archived or removed meanwhile says so
+            // 0.11.2: a page where he types is closed by him first; other pages close by themselves.
+            runs.whenPageCloses(isStart: true) {
+                if let list = store.lists.first(where: { $0.id == id }) { runs.finished = nil; runs.start(list) }
+                else { store.say(store.whyNotThere(id)) }   // 0.8: a reminder of a list archived or removed meanwhile says so
+            }
         }
         .onOpenURL { url in
             // 0.8: amsbeastmode://spotify-callback is Spotify's answer after it started a playlist — before anything else.
@@ -116,7 +121,9 @@ struct RootView: View {
             ListInbox.pending = received
             NotificationCenter.default.post(name: .beastDraftArrived, object: received)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .beastOpenRun)) { _ in if runs.run != nil { runs.showing = true } }
+        .onReceive(NotificationCenter.default.publisher(for: .beastOpenRun)) { _ in
+            runs.whenPageCloses { if runs.run != nil { runs.showing = true } else { store.say("That Beast Mode is over.") } }
+        }
         // A reminder tapped while the app was closed: now the screens can hear it.
         .onAppear { Reminders.shared.screenIsReady(); if !splash { BeastPeek.shared.appOpened() } }
     }

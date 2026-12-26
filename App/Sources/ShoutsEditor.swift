@@ -25,6 +25,7 @@ struct ShoutsEditor: View {
             }
             .buttonStyle(.plain).foregroundStyle(Look.rust).font(.body.weight(.semibold))
             .padding(.horizontal, 12).padding(.vertical, 10)
+            ReminderWaitsLine()
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("One of these is said after the task\u{2019}s name when a task starts. Each comes once before any comes again.")
@@ -50,6 +51,7 @@ struct ShoutsEditor: View {
             }
         }
         .background(Look.page.ignoresSafeArea())
+        .holdsReminders()
         #if os(macOS)
         .frame(width: 480, height: 640)
         #endif

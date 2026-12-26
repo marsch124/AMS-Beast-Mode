@@ -38,6 +38,7 @@ struct ListEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
+            ReminderWaitsLine()
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
                     if runAgain {
@@ -65,6 +66,7 @@ struct ListEditor: View {
         .frame(width: 480, height: 700)
         #endif
         .sheet(isPresented: $showSend) { SendListView(list: draft) }
+        .holdsReminders()
         .confirmationDialog("Remove \(draft.name)?", isPresented: $askRemove, titleVisibility: .visible) {
             Button("Remove list", role: .destructive) { removeList() }
             Button("Cancel", role: .cancel) {}

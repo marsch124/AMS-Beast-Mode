@@ -306,6 +306,7 @@ struct ParagonNote: View {
                     .accessibilityIdentifier("noteSend")
             }
             .buttonStyle(.plain).foregroundStyle(Paint.of(6).fill).font(.body.weight(.semibold))
+            ReminderWaitsLine()
             HStack(spacing: 8) {
                 IconSquare(symbol: "tray.and.arrow.down.fill", fill: Paint.of(6).fill, ink: Paint.of(6).ink)
                 VStack(alignment: .leading, spacing: 0) {
@@ -330,5 +331,6 @@ struct ParagonNote: View {
         .presentationDetents([.medium])
         #endif
         .onAppear { typing = true }
+        .holdsReminders()
     }
 }

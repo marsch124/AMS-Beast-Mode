@@ -47,10 +47,10 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
         return (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
     }
 
-    /// Takes away everything that waits and plans it anew, so nothing is ever doubled or left over.
-    func plan(lists: [BeastList], run: ActiveRun?) {
+    /// Plans everything anew, so nothing is ever doubled or left over.
+    /// `listsKnown`: false while the lists have not been read yet; then the reminders of the lists stay as they are.
+    func plan(lists: [BeastList], listsKnown: Bool = true, run: ActiveRun?, done: (@MainActor (String?) -> Void)? = nil) {
         guard !underTest else { return }
-        let center = UNUserNotificationCenter.current()
         let now = Date()
         let c = Schedule.calendar()
         var planned: [(at: Date, request: UNNotificationRequest)] = []
@@ -75,16 +75,17 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
             }
         }
 
-        center.removeAllPendingNotificationRequests()
+        var wanted: [UNNotificationRequest] = []
         // The running task comes first; then the soonest list reminders, up to the limit.
         var room = Self.most
         if let run, !run.isPaused, !run.isFinished, let end = run.stepEnd, end > now, let task = run.current {
             let content = self.content(title: "Time is up", body: "\(task.name) — tick it when it is done.", info: ["run": true])
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSince(now)), repeats: false)
-            center.add(UNNotificationRequest(identifier: "run-end", content: content, trigger: trigger))
+            wanted.append(UNNotificationRequest(identifier: "run-end", content: content, trigger: trigger))
             room -= 1
         }
-        for item in planned.sorted(by: { $0.at < $1.at }).prefix(room) { center.add(item.request) }
+        for item in planned.sorted(by: { $0.at < $1.at }).prefix(room) { wanted.append(item.request) }
+        NoticeQueue.replace(wanted, mine: { listsKnown || !$0.hasPrefix("list-") }, done: done)
     }
 
     // MARK: The parts
@@ -112,7 +113,7 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
     /// A reminder arriving while the app is in front still shows, with sound.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner, .list, .sound])
+        DispatchQueue.main.async { completionHandler([.banner, .list, .sound]) }
     }
 
     /// A tap on a reminder: tell the screens which list, or the running Beast Mode, to open.
@@ -125,7 +126,7 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
         DispatchQueue.main.async {
             if isRun { self.tell(.beastOpenRun, nil) }
             else if let listID { self.tell(isStart ? .beastStartList : .beastOpenList, listID) }
+            completionHandler()
         }
-        completionHandler()
     }
 }

@@ -21,6 +21,51 @@ final class RunCenter: ObservableObject {
     /// The summary shows "Moved to Archived" with Undo while this is set.
     @Published private(set) var movedToArchive: UUID?
 
+    /// A page (a list, Settings, the log …) lies over the front page and the clock. Set by the front page.
+    var pageOpen = false { didSet { if !waiting.isEmpty { goOnSoon() } } }
+    /// The All keys window lies over everything too.
+    var keysOpen = false { didSet { if !waiting.isEmpty { goOnSoon() } } }
+    /// The open pages where something may be typed (`holdsReminders`): only these make a tapped reminder wait.
+    private var typingPages: Set<UUID> = []
+    private var covered: Bool { pageOpen || keysOpen || !typingPages.isEmpty }
+    private struct Waiting { let act: () -> Void; let isStart: Bool; let since = Date() }
+    private var waiting: [Waiting] = [] { didSet { if reminderWaits == waiting.isEmpty { reminderWaits = !waiting.isEmpty } } }
+    /// A tapped reminder waits for the page where he types: that page says so.
+    @Published private(set) var reminderWaits = false
+    private var goingOn = false
+    /// A start that waited longer than this is dropped: the clock must not start long after the tap.
+    private static let startPatience: TimeInterval = 10 * 60
+
+    /// What a tapped reminder asks for: at once, after closing pages where nothing is typed (Settings, the log, the guide …).
+    /// A page where he types is never closed: then it waits until he closes it. In the order tapped.
+    func whenPageCloses(isStart: Bool = false, _ act: @escaping () -> Void) {
+        guard covered || !waiting.isEmpty else { act(); return }
+        waiting.append(Waiting(act: act, isStart: isStart))
+        if covered, typingPages.isEmpty { closePages() } else { goOnSoon() }
+    }
+    func typing(_ page: UUID, _ open: Bool) {
+        if open { typingPages.insert(page) } else { typingPages.remove(page) }
+        if !waiting.isEmpty { goOnSoon() }
+    }
+    private func closePages() { NotificationCenter.default.post(name: .beastClosePages, object: nil) }
+    private func goOnSoon() {
+        // The page closes first (two sheets cannot swap in one step); one at a time, as the first may open a page itself.
+        guard !goingOn else { return }
+        goingOn = true
+        // Longer than the 0.35 s between the new-list chooser and the list page it opens, so a start never slips in between.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+            guard let self else { return }
+            self.goingOn = false
+            guard !self.waiting.isEmpty else { return }
+            if self.covered { if self.typingPages.isEmpty { self.closePages() }; return }
+            let next = self.waiting.removeFirst()
+            if next.isStart, Date().timeIntervalSince(next.since) > Self.startPatience {
+                self.store.say("The start you tapped waited more than 10 minutes, so it was dropped.")
+            } else { next.act() }
+            if !self.waiting.isEmpty { self.goOnSoon() }
+        }
+    }
+
     private let store: Store
     private static let key = "activeRun"
 
@@ -139,5 +184,9 @@ final class RunCenter: ObservableObject {
     }
 
     /// Reminders for the lists, plus the alarm of the task that is on.
-    func replan() { Reminders.shared.plan(lists: store.lists, run: run) }
+    func replan() {
+        Reminders.shared.plan(lists: store.lists, listsKnown: !store.lists.isEmpty || store.fileState == .ready, run: run) { [weak store] problem in
+            if let problem { store?.say("The reminders could not be planned: \(problem)") }
+        }
+    }
 }

@@ -622,3 +622,15 @@ Before: 0.11 (16). Now 0.11.1 (17). One fix: a device could show "Waiting for iC
 - Read again says how it stands: "Read. Your lists are joined." / "The shared file was read, but it is damaged. See the message at the top." / "iCloud lists no file right now. Still looking." / "Asked iCloud for the file again. This can take a minute."
 - The wait note is named "<device name> <short device id> wait.txt", its facts are gathered on the main thread and written away from it, and when the wait is over it is written once more, starting "the wait is over - ready at <time>".
 - The store drill covers the blocking variants only (a plain folder): the asynchronous read, the asynchronous write and their time limits cannot be drilled there.
+
+## 0.11.2 (26 Dec 2026) - file format 4 (unchanged)
+
+Before: 0.11.1 (17). Now 0.11.2 (18). Only the reminder code changes.
+- `NoticeQueue`: every change to the planned notifications runs on one serial background queue. `replace(_:mine:done:)` removes only ids no longer wanted, then adds (the same id replaces in place). Before: `removeAllPendingNotificationRequests` on the main thread, then add.
+- `Reminders.plan(listsKnown:)`: while the lists have not been read and the device holds none, planned `list-` requests stay.
+- A request that could not be added: "The reminders could not be planned: <why>" (not allowed is shown in Settings, as before).
+- Settings, ALLOW REMINDERS: when allowed, everything is planned at once.
+- A tapped reminder (list, start, "Time is up") while a page is open (`RunCenter.whenPageCloses`), in the order tapped: Settings, log, guide, What's new, Archived, Send and All keys close by themselves (`beastClosePages`) and the tap goes on. The list editor, the new-list chooser, the shouts editor and the note to PARAGON (`holdsReminders`) stay: a line under the title says that the reminder waits (`reminderWaits`), and it goes on when the page is closed. A start that waited more than 10 minutes is dropped, with a message. "Time is up" with no run going: "That Beast Mode is over."
+- Each change also asks the system to stay awake until it is done, and keeps the planned ids on the device (`noticeQueue.planned`), so old ones can be removed even when the system does not say what waits.
+- The notification delegate answers on the main thread, after the tap was handed over.
+- No new mark or colour meaning.

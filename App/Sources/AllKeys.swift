@@ -52,10 +52,13 @@ struct AllKeysSheet: View {
 
 /// Listens for `.showKeys` (the Help menu, ⇧⌘?, the Settings row) and shows the All keys window.
 private struct AllKeysHost: ViewModifier {
+    @EnvironmentObject private var runs: RunCenter
     @State private var shown = false
     func body(content: Content) -> some View {
         content
             .sheet(isPresented: $shown) { AllKeysSheet(isShown: $shown) }
+            .onChange(of: shown) { _, open in runs.keysOpen = open }
+            .onReceive(NotificationCenter.default.publisher(for: .beastClosePages)) { _ in shown = false }
             .modifier(AllKeysKeyCatcher())
             .onReceive(NotificationCenter.default.publisher(for: .showKeys)) { _ in shown = true }
     }

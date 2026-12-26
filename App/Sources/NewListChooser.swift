@@ -66,6 +66,7 @@ struct NewListChooser: View {
             }
             .buttonStyle(.plain).foregroundStyle(Look.rust).font(.body.weight(.semibold))
             .padding(.horizontal, 12).padding(.vertical, 10)
+            ReminderWaitsLine()
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
                     switch way {
@@ -80,6 +81,7 @@ struct NewListChooser: View {
             }
         }
         .background(Look.page.ignoresSafeArea())
+        .holdsReminders()
         #if os(macOS)
         .frame(width: 480, height: 560)
         .onExitCommand { if way != nil { way = nil } else { dismiss() } }

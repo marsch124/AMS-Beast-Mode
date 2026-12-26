@@ -79,6 +79,7 @@ struct SettingsView: View {
             Button {
                 Task {
                     let ok = await Reminders.shared.ask()
+                    if ok { AppHandles.runs?.replan() }   // what was refused before is planned now
                     await refreshNotifications()
                     store.say(ok ? "Reminders are allowed." : "Reminders are not allowed. You can allow them in the system settings, under Notifications.")
                 }

@@ -19,6 +19,18 @@ struct ListsPage: View {
     private var lists: [BeastList] { store.lists }
     private var full: Bool { lists.count >= Limits.maxLists }
 
+    private var pageOpen: Bool {
+        editing != nil || choosing || sending != nil || showSettings || showHistory || showGuide || showNews || showArchived
+    }
+    /// A tapped reminder: its list opens, at once or as soon as the page now open is closed. Never lost, and nothing typed is thrown away.
+    private func openFromReminder(_ id: UUID) {
+        if editing?.id == id { return }
+        runs.whenPageCloses {
+            if let list = store.lists.first(where: { $0.id == id }) { editing = list }
+            else { store.say(store.whyNotThere(id)) }   // 0.8: a reminder of a list archived or removed meanwhile says so
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
@@ -93,9 +105,12 @@ struct ListsPage: View {
         .onReceive(NotificationCenter.default.publisher(for: .beastShowSettings)) { _ in showSettings = true }
         .onReceive(NotificationCenter.default.publisher(for: .beastDraftArrived)) { _ in openArrived() }
         .onReceive(NotificationCenter.default.publisher(for: .beastOpenList)) { note in
-            guard editing == nil, let id = note.object as? UUID else { return }
-            if let list = store.lists.first(where: { $0.id == id }) { editing = list }
-            else { store.say(store.whyNotThere(id)) }   // 0.8: a reminder of a list archived or removed meanwhile says so
+            if let id = note.object as? UUID { openFromReminder(id) }
+        }
+        .onChange(of: pageOpen, initial: true) { _, open in runs.pageOpen = open }
+        // Never the list page or the new-list chooser: something may be typed there.
+        .onReceive(NotificationCenter.default.publisher(for: .beastClosePages)) { _ in
+            sending = nil; showSettings = false; showHistory = false; showGuide = false; showNews = false; showArchived = false
         }
     }
 
@@ -288,6 +303,30 @@ struct ListCard: View {
             Button { duplicate() } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
             Button { send() } label: { Label("Send to a friend", systemImage: "paperplane.fill") }
             Button { archive() } label: { Label("Archive", systemImage: "archivebox") }   // 0.8
+        }
+    }
+}
+
+/// For a page where something may be typed: a tapped reminder waits until he closes it.
+private struct HoldsReminders: ViewModifier {
+    @EnvironmentObject private var runs: RunCenter
+    @State private var id = UUID()
+    func body(content: Content) -> some View {
+        content.onAppear { runs.typing(id, true) }.onDisappear { runs.typing(id, false) }
+    }
+}
+extension View {
+    func holdsReminders() -> some View { modifier(HoldsReminders()) }
+}
+
+/// Under the title of such a page, only while a tapped reminder waits.
+struct ReminderWaitsLine: View {
+    @EnvironmentObject private var runs: RunCenter
+    var body: some View {
+        if runs.reminderWaits {
+            Label("The reminder you tapped waits until you close this page. A start waits 10 minutes at most.", systemImage: "bell.fill")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Look.text).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading).beastCard(pad: 8).padding(.horizontal, 8).accessibilityIdentifier("reminderWaits")
         }
     }
 }
