@@ -88,8 +88,10 @@ struct ListEditor: View {
 
     private var nameCard: some View {
         VStack(alignment: .leading, spacing: 6) {
-            TextField("Morning attack", text: $draft.name)
-                .font(Look.heavy(28)).foregroundStyle(Paint.of(draft.paint).ink).textFieldStyle(.plain)
+            Text("Name").font(.subheadline.weight(.heavy)).foregroundStyle(Paint.of(draft.paint).ink)
+            TextField("e.g. Morning attack", text: $draft.name)
+                .font(Look.heavy(28)).foregroundStyle(Look.text).textFieldStyle(.seen)
+                .background(Look.page, in: RoundedRectangle(cornerRadius: 7))   // readable on every list colour
                 .frame(minHeight: 36)   // the Mac field sometimes measured itself half as tall and cut the name
                 .accessibilityIdentifier("listName")
             HStack(spacing: 6) {
@@ -139,7 +141,7 @@ struct ListEditor: View {
             Image(systemName: "line.3.horizontal").font(.system(size: 16, weight: .bold)).foregroundStyle(Look.soft).frame(width: 18, height: 34)
                 .contentShape(Rectangle()).accessibilityLabel("Drag to move")
             Text("\(i + 1)").font(Look.heavy(20)).foregroundStyle(p.ink).frame(width: 30, height: 34).background(p.fill, in: RoundedRectangle(cornerRadius: 7))
-            TextField("Task", text: taskValue(task.id, \.name, "")).textFieldStyle(.plain).font(.body.weight(.semibold)).foregroundStyle(Look.text)
+            TextField("What to do", text: taskValue(task.id, \.name, "")).textFieldStyle(.seen).font(.body.weight(.semibold)).foregroundStyle(Look.text)
                 .focused($focus, equals: task.id).submitLabel(.next)
                 .onSubmit { if i + 1 < draft.tasks.count { focus = draft.tasks[i + 1].id } }
                 .accessibilityIdentifier("taskName-\(i)")

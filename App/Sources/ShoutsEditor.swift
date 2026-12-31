@@ -61,8 +61,8 @@ struct ShoutsEditor: View {
     private func row(_ line: Binding<Line>) -> some View {
         let text = line.wrappedValue.text.trimmingCharacters(in: .whitespacesAndNewlines)
         return HStack(spacing: 6) {
-            TextField("Stay hard!", text: line.text, axis: .vertical).lineLimit(1...3)
-                .textFieldStyle(.plain).font(.body.weight(.semibold)).foregroundStyle(Look.text)
+            TextField("e.g. Stay hard!", text: line.text, axis: .vertical).lineLimit(1...3)
+                .textFieldStyle(.seen).font(.body.weight(.semibold)).foregroundStyle(Look.text)
                 .focused($focus, equals: line.wrappedValue.id)
                 .accessibilityIdentifier("shoutText")
             Button { Shout.shared.say(text) } label: {

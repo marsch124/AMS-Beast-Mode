@@ -6,6 +6,13 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.11.3", date: "31 Dec 2026", groups: [
+            WhatsNewGroup(title: "Boxes you can see", symbol: "character.cursor.ibeam", lines: [
+                "Fixed: the name of a list, each task and each shout now stand in a box of their own. Before: the words stood bare on the coloured card or row, so it was not clear where to type.",
+                "The list's name has the word Name above it. Before: only the example Morning attack.",
+                "Your lists and the file format (4) are unchanged.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.11.2", date: "26 Dec 2026", groups: [
             WhatsNewGroup(title: "Reminders you can rely on", symbol: "bell.fill", lines: [
                 "Fixed: a reminder that is still wanted is never taken away first any more. Before, the app took all planned reminders away and set them again, so closing it at that moment could lose some. Now each one is replaced in its place.",

@@ -634,3 +634,7 @@ Before: 0.11.1 (17). Now 0.11.2 (18). Only the reminder code changes.
 - Each change also asks the system to stay awake until it is done, and keeps the planned ids on the device (`noticeQueue.planned`), so old ones can be removed even when the system does not say what waits.
 - The notification delegate answers on the main thread, after the tap was handed over.
 - No new mark or colour meaning.
+
+## 0.11.3 (31 Dec 2026) - boxes round the fields, file format 4 (unchanged)
+
+The list name (with the heading Name), each task name and each shout use `SeenFieldStyle` (`App/Sources/SeenBox.swift`): a filled box with a thin frame, day and night. The name box has the page colour behind it, so it reads on all seven list colours. The playlist link and the note to PARAGON keep their own filled boxes.
