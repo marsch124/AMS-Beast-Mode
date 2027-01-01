@@ -316,7 +316,14 @@ struct ParagonNote: View {
                 }
             }
             TextEditor(text: $text).font(.body).foregroundStyle(Look.text).scrollContentBackground(.hidden)
-                .padding(6).frame(minHeight: 110).background(Look.field, in: RoundedRectangle(cornerRadius: 8))
+                .frame(minHeight: 110).modifier(SeenBox())
+                .overlay(alignment: .topLeading) {
+                    if text.isEmpty {
+                        Text("What PARAGON should keep").font(.body).foregroundStyle(Look.soft)
+                            .padding(.horizontal, 13).padding(.vertical, 5)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
                 .focused($typing).accessibilityIdentifier("noteText")
             #if os(macOS)
             Text("Return = new line · Command Return = Send · Esc = Cancel").font(.caption).foregroundStyle(Look.soft)

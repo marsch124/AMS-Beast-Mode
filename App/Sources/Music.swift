@@ -615,13 +615,11 @@ struct PlaylistPicker: View {
                 Text(chosen.isEmpty ? "Add a playlist" : "Another playlist").beastHeading(tint)
                 HStack(spacing: 6) {
                     TextField("Spotify playlist link", text: $link)
-                        .textFieldStyle(.plain).font(.body).foregroundStyle(Look.text)
+                        .textFieldStyle(.seen).font(.body).foregroundStyle(Look.text).frame(minHeight: 36)
                         .autocorrectionDisabled()
                         #if os(iOS)
                         .textInputAutocapitalization(.never).keyboardType(.URL).submitLabel(.done)
                         #endif
-                        .padding(.horizontal, 8).frame(minHeight: 36)
-                        .background(Look.field, in: RoundedRectangle(cornerRadius: 8))
                         .accessibilityIdentifier("playlistLink")
                     PasteButton(payloadType: String.self) { got in
                         if let text = got.first { DispatchQueue.main.async { link = text } }

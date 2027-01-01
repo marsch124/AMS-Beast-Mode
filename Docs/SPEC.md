@@ -638,3 +638,7 @@ Before: 0.11.1 (17). Now 0.11.2 (18). Only the reminder code changes.
 ## 0.11.3 (31 Dec 2026) - boxes round the fields, file format 4 (unchanged)
 
 The list name (with the heading Name), each task name and each shout use `SeenFieldStyle` (`App/Sources/SeenBox.swift`): a filled box with a thin frame, day and night. The name box has the page colour behind it, so it reads on all seven list colours. The playlist link and the note to PARAGON keep their own filled boxes.
+
+## 0.11.4 (1 Jan 2027) - two more boxes, file format 4 (unchanged)
+
+The note to PARAGON (hint: What PARAGON should keep) and the playlist link wear `SeenBox` too; this replaces the last sentence of 0.11.3. The box's edge starts typing.
