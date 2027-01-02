@@ -75,6 +75,8 @@ final class Store: ObservableObject {
     @Published private(set) var fileState: FileState = .ready
     /// True once the shared file has been read or is known not to exist. Until then saves go to this device only.
     private var sharedLoaded = false
+    /// This device holds records and went on before iCloud had listed its folder: the first write waits for that list.
+    private var unlisted = false
     /// Changes that are on this device but not yet in the shared file.
     @Published private(set) var waitingToShare = false
     private var startedLooking = Date()
@@ -418,6 +420,8 @@ final class Store: ObservableObject {
             set(\.fileState, .looking)
         } else if watcher?.cloudListIsKnown == true || Date().timeIntervalSince(startedLooking) > 45 {
             // This device HOLDS records and iCloud lists no file: writing them cannot destroy anything.
+            // Not listed yet after 45 seconds: the write itself waits until iCloud has said what exists, or a second file could stand beside the real one.
+            if watcher?.cloudListIsKnown != true { unlisted = true }
             sharedLoaded = true; set(\.fileState, .ready)
             scheduleSave()
         } else {
@@ -621,6 +625,8 @@ final class Store: ObservableObject {
     /// The person says there is nothing from before (only offered after iCloud has had its time to answer).
     func startWithoutWaiting() {
         guard fileState == .looking else { return }
+        // Nothing is written until iCloud has said what exists: a real file found later is merged, never doubled.
+        unlisted = true
         sharedLoaded = true
         fileState = .ready
         lookAfterTheWait()   // the looking is over: its ticker stops
@@ -749,6 +755,14 @@ final class Store: ObservableObject {
         guard sharedLoaded else { waitingToShare = true; refreshCloudState(); return }
         // A file that holds nothing is never written: it could only ever replace something.
         guard !data.holdsNothing else { refreshCloudState(); return }
+        // No file on this device, but iCloud has one or has not said yet: ask for it, write later (the change is stored
+        // on this device). Writing now would make a second file beside the real one.
+        let standIn = dataURL.deletingLastPathComponent().appendingPathComponent("." + dataURL.lastPathComponent + ".icloud")
+        if inCloud, !FileManager.default.fileExists(atPath: dataURL.path),
+           FileManager.default.fileExists(atPath: standIn.path) || watcher?.cloudHasFile == true || (unlisted && watcher?.cloudListIsKnown != true) {
+            try? FileManager.default.startDownloadingUbiquitousItem(at: dataURL)
+            waitingToShare = true; retrySoon(); refreshCloudState(); return
+        }
         // iCloud has a newer version that is not on this device yet: fetch it first, write afterwards.
         // 0.11.1: not forever. When that has lasted 20 seconds, the file is read anyway (which makes iCloud fetch
         // it) and merged; right after such a read the write goes ahead — it merges with what is on disk in any case.
@@ -1303,8 +1317,12 @@ final class FileWatcher: NSObject, NSFilePresenter {
     let presentedItemOperationQueue = OperationQueue()
     private let changed: () -> Void
     private let query = NSMetadataQuery()
-    /// True once iCloud has answered what exists in the app's folder.
-    private(set) var cloudListIsKnown = false
+    /// True once iCloud has answered what exists in the app's folder. On a brand-new device the first answer is often
+    /// an empty list given before iCloud has fetched its list: "no file" only counts 30 seconds after that answer.
+    var cloudListIsKnown: Bool { gathered && (cloudHasFile || emptySince.map { Date().timeIntervalSince($0) > 30 } ?? false) }
+    private var gathered = false
+    /// When iCloud first answered with an empty list: the 30 seconds count from here.
+    private var emptySince: Date?
     /// True when iCloud's list holds the file (whether or not it is on this device).
     private(set) var cloudHasFile = false
 
@@ -1325,10 +1343,13 @@ final class FileWatcher: NSObject, NSFilePresenter {
     deinit { NSFileCoordinator.removeFilePresenter(self); query.stop() }
     func presentedItemDidChange() { changed() }
     @objc private func queryUpdated() {
-        cloudListIsKnown = true
+        gathered = true
         cloudHasFile = query.resultCount > 0
+        if cloudHasFile { emptySince = nil } else if emptySince == nil { emptySince = Date() }
         if let url = presentedItemURL { try? FileManager.default.startDownloadingUbiquitousItem(at: url) }
         changed()
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.changed() }
+        // "No file" counts only after 30 seconds (see cloudListIsKnown): one more look then.
+        if !cloudHasFile { DispatchQueue.main.asyncAfter(deadline: .now() + 31) { [weak self] in self?.changed() } }
     }
 }

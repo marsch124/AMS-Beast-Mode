@@ -642,3 +642,7 @@ The list name (with the heading Name), each task name and each shout use `SeenFi
 ## 0.11.4 (1 Jan 2027) - two more boxes, file format 4 (unchanged)
 
 The note to PARAGON (hint: What PARAGON should keep) and the playlist link wear `SeenBox` too; this replaces the last sentence of 0.11.3. The box's edge starts typing.
+
+## 0.11.5 (build 21), 2 Jan 2027: repairs
+
+- Found by reading the code, never seen happening. `Store.load()`, no file found, this device holds records, 45 seconds without iCloud's list: the store goes on, but the first write waits (`unlisted`) until iCloud has listed its folder or the file turns up. The device's own copy is written as always; it looks again every 20 seconds. "No file" counts only 30 seconds after iCloud's first empty answer, because a new device's first list is often empty; a file that iCloud lists but has not brought yet holds the write too. "Start without waiting" goes the same way.

@@ -6,6 +6,11 @@ struct WhatsNewVersion: Identifiable { let number: String; let date: String; let
 /// Every version, newest first.
 enum WhatsNewList {
     static let versions: [WhatsNewVersion] = [
+        WhatsNewVersion(number: "0.11.5", date: "2 Jan 2027", groups: [
+            WhatsNewGroup(title: "Repairs", symbol: "wrench.adjustable", lines: [
+                "Fixed: On a new device with a slow start of iCloud, the app now waits for iCloud's answer before it saves there. Before: after 45 seconds it could make a second data file beside the real one, and what stood in it could be missed. Your change is always kept on the device itself meanwhile.",
+            ]),
+        ]),
         WhatsNewVersion(number: "0.11.4", date: "1 Jan 2027", groups: [
             WhatsNewGroup(title: "Two boxes that were missed", symbol: "character.cursor.ibeam", lines: [
                 "Missed in 0.11.3: the note to PARAGON during a run and the Spotify playlist link had only a pale fill. Now both stand in a box with a clear edge, and the empty note says What PARAGON should keep.",
